@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#f6f3ec;--card:#fff;--ink:#22261f;--mute:#7a7d72;--line:#e4dfd3;--acc:#2f4a3a;--acc2:#c9772f;--fav:#d4a017;
---t-aph:#5b6fb0;--t-ext:#8a5a9e;--t-toast:#c9772f;--t-rec:#3f8a5a;--t-cock:#b03a6a}
+--t-aph:#5b6fb0;--t-ext:#8a5a9e;--t-toast:#c9772f;--t-rec:#3f8a5a;--t-cock:#b03a6a;--t-esp:#c4452f;--t-mus:#2f7ea0}
 @media(prefers-color-scheme:dark){:root{--bg:#171915;--card:#22251f;--ink:#ecebe4;--mute:#9a9c91;--line:#34372f;--acc:#8fbf9f}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:90px}
@@ -74,6 +74,13 @@ textarea{min-height:90px;resize:vertical}
 .vph{width:100%;border-radius:10px;margin-top:10px;display:block;background:var(--line)}
 .ocrbar{position:fixed;left:0;right:0;top:0;height:3px;background:var(--acc2);transform-origin:left;transform:scaleX(0);transition:transform .3s;z-index:40}
 .ocrtxt{white-space:pre-wrap;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:260px;overflow:auto;margin-top:6px}
+#printArea{display:none}
+@media print{body{background:#fff!important;color:#000!important;padding:0!important}body>*:not(#printArea){display:none!important}
+#printArea{display:block;font:12pt/1.5 Georgia,serif;color:#000}#printArea h1{font-size:20pt;margin:0 0 14pt}
+#printArea .pi{break-inside:avoid;padding:8pt 0 10pt;border-bottom:1px solid #ccc}#printArea h2{font-size:14pt;margin:0 0 4pt}
+#printArea h3{font-size:11pt;margin:8pt 0 2pt}#printArea .pt{white-space:pre-wrap}#printArea .pm{color:#444}
+#printArea .ps{font-style:italic;color:#444;margin-top:4pt;text-align:right}#printArea img{display:block;max-width:60%;max-height:9cm;margin-top:6pt}}
+.tr{color:var(--mute);font-style:italic;white-space:pre-wrap;margin-top:4px}
 .found{font-size:12px;color:var(--acc2);margin-top:4px}
 #zoom{position:fixed;inset:0;background:#000;z-index:30;display:none;overflow:auto}
 #zoom.show{display:block}#zoom img{width:100%;min-height:100%;object-fit:contain}
@@ -93,7 +100,7 @@ textarea{min-height:90px;resize:vertical}
 <button class="fab" id="addBtn" title="Добавить">+</button>
 
 <div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
-<input type="file" id="importFile" accept=".json,application/json" hidden>
+<input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
 <input type="file" id="tgFile" accept=".json,application/json,image/*" multiple hidden>
 <div class="toast" id="toast"></div>
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
@@ -102,7 +109,7 @@ textarea{min-height:90px;resize:vertical}
 <div id="zoom"><img id="zoomImg" alt=""><button id="zoomX">✕</button></div>
 
 <script>
-const TYPES={aph:{n:'Афоризм',c:'var(--t-aph)'},ext:{n:'Выдержка',c:'var(--t-ext)'},toast:{n:'Тост',c:'var(--t-toast)'},rec:{n:'Рецепт',c:'var(--t-rec)'},cock:{n:'Коктейль',c:'var(--t-cock)'}};
+const TYPES={aph:{n:'Афоризм',c:'var(--t-aph)'},ext:{n:'Выдержка',c:'var(--t-ext)'},toast:{n:'Тост',c:'var(--t-toast)'},rec:{n:'Рецепт',c:'var(--t-rec)'},cock:{n:'Коктейль',c:'var(--t-cock)'},esp:{n:'Испанский',c:'var(--t-esp)'},mus:{n:'Музыка',c:'var(--t-mus)'}};
 const isRec=t=>t==='rec'||t==='cock';
 const KEY='kopilka_v1';
 let items=load(), fType='all', fTag=null, fFav=false, q='';
@@ -144,9 +151,9 @@ function renderTabs(){
     .map(([k,n])=>`<button class="tab ${fType===k?'on':''}" data-t="${k}">${n} · ${cnt(k)}</button>`).join('');
 }
 function filtered(){
-  const s=q.toLowerCase();
+  const s=norm(q);
   return items.filter(i=>(fType==='all'||i.type===fType)&&(!fFav||i.fav)&&(!fTag||(i.tags||[]).includes(fTag))&&
-    (!s||[i.title,i.text,i.source,i.ingr,i.steps,i.ocr,(i.tags||[]).join(' ')].join(' ').toLowerCase().includes(s)))
+    (!s||norm([i.title,i.text,i.tr,i.source,i.ingr,i.steps,i.ocr,(i.tags||[]).join(' ')].join(' ')).includes(s)))
    .sort((a,b)=>b.created-a.created);
 }
 function renderTags(){
@@ -155,16 +162,16 @@ function renderTags(){
   const top=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,20);
   $('#tagbar').innerHTML=top.map(([t])=>`<button class="chip ${fTag===t?'on':''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
 }
-function snip(t,q){const k=t.toLowerCase().indexOf(q.toLowerCase());return t.slice(Math.max(0,k-30),k+q.length+30).replace(/\s+/g,' ')}
+function snip(t,q){const k=norm(t).indexOf(norm(q));return t.slice(Math.max(0,k-30),k+q.length+30).replace(/\s+/g,' ')}
 function cardHTML(i){
   const T=TYPES[i.type], body=isRec(i.type)?(i.ingr||i.text||''):i.text;
   return `<div class="card" style="--c:${T.c}" data-id="${i.id}">
    <div class="meta"><span class="badge">${T.n}</span>${i.type==='rec'&&i.time?`<span>⏱ ${esc(i.time)}</span>`:''}${i.type==='cock'&&i.time?`<span>🍸 ${esc(i.time)}</span>`:''}<button class="star ${i.fav?'on':''}" data-star="${i.id}">★</button></div>
    ${i.title?`<div class="title">${esc(i.title)}</div>`:''}
    ${(i.photos||[]).length?`<img class="cthumb" data-ph="${i.photos[0]}" alt="">${i.photos.length>1?`<div class="phcount">📷 ещё ${i.photos.length-1}</div>`:''}`:''}
-   ${body?`<div class="text clamp ${i.type==='aph'||i.type==='ext'?'q':''}">${esc(body)}</div>`:''}
+   ${body?`<div class="text clamp ${i.type==='aph'||i.type==='ext'?'q':''}">${esc(body)}</div>`:''}${i.tr?`<div class="tr clamp">${esc(i.tr)}</div>`:''}
    ${i.source?`<div class="src">— ${esc(i.source)}</div>`:''}
-   ${q&&i.ocr&&i.ocr.toLowerCase().includes(q.toLowerCase())?`<div class="found">🔎 найдено в тексте с фото: «…${esc(snip(i.ocr,q))}…»</div>`:''}
+   ${q&&i.ocr&&norm(i.ocr).includes(norm(q))?`<div class="found">🔎 найдено в тексте с фото: «…${esc(snip(i.ocr,q))}…»</div>`:''}
    ${(i.tags||[]).length?`<div class="tags">${i.tags.map(t=>`<span>#${esc(t)}</span>`).join('')}</div>`:''}
   </div>`;
 }
@@ -196,6 +203,7 @@ function edit(id,pre){
      <label>Приготовление</label><textarea id="fSteps">${esc(i.steps)}</textarea>
    </div>
    <div id="txtF"><label id="lText">Текст</label><textarea id="fText" style="min-height:130px">${esc(i.text)}</textarea></div>
+   <div id="trF"><label>Перевод</label><textarea id="fTr">${esc(i.tr)}</textarea></div>
    <div class="phbtns"><button class="btn ghost" id="bPaste">📋 Вставить из буфера</button></div>
    <label>Фото (например, страница книги или рецепт из журнала)</label>
    <div class="phs" id="fPhs"></div>
@@ -213,14 +221,14 @@ function edit(id,pre){
   $('#bCam').onclick=()=>$('#camIn').click();$('#bGal').onclick=()=>$('#galIn').click();
   const sync=()=>{
     const r=isRec(type),c=type==='cock';
-    $('#recF').style.display=r?'':'none';$('#txtF').style.display=r?'none':'';
-    $('#lTitle').textContent=c?'Название коктейля':r?'Название блюда':'Заголовок (необязательно)';
+    $('#recF').style.display=r?'':'none';$('#txtF').style.display=r?'none':'';$('#trF').style.display=type==='esp'?'':'none';
+    $('#lTitle').textContent=c?'Название коктейля':r?'Название блюда':type==='mus'?'Название песни или произведения':'Заголовок (необязательно)';
     $('#lTime').textContent=c?'Бокал / подача':'Время';$('#fTime').placeholder=c?'хайбол, лёд':'40 мин';
     $('#lServ').textContent=c?'Крепость':'Порций';$('#fServ').placeholder=c?'крепкий / слабый / б/а':'4';
     $('#lIngr').textContent=c?'Ингредиенты (по строке, с мл)':'Ингредиенты (по строке)';
     $('#fIngr').placeholder=c?'Ром 50 мл\nСок лайма 25 мл\nСироп 15 мл':'';
-    $('#lSrc').textContent=type==='ext'?'Книга, автор, страница':r?'Откуда рецепт':'Автор / источник';
-    $('#lText').textContent=type==='toast'?'Текст тоста':type==='ext'?'Выдержка':'Текст';
+    $('#lSrc').textContent=type==='ext'?'Книга, автор, страница':r?'Откуда рецепт':type==='mus'?'Исполнитель, автор или ссылка':'Автор / источник';
+    $('#lText').textContent=type==='toast'?'Текст тоста':type==='ext'?'Выдержка':type==='esp'?'По-испански':type==='mus'?'Слова, строчки или заметка':'Текст';
   };sync();
   $('#ftypes').onclick=e=>{const k=e.target.dataset.k;if(!k)return;type=k;[...$('#ftypes').children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));sync()};
   $('#cancel').onclick=()=>{added.forEach(x=>phDel(x).catch(()=>{}));closeSheet()};
@@ -228,9 +236,13 @@ function edit(id,pre){
   $('#ok').onclick=()=>{
     const d={type,title:$('#fTitle').value.trim(),source:$('#fSrc').value.trim(),tags:[...new Set(tagsOf($('#fTags').value))]};
     if(isRec(type)){Object.assign(d,{time:$('#fTime').value.trim(),serv:$('#fServ').value.trim(),ingr:$('#fIngr').value.trim(),steps:$('#fSteps').value.trim(),text:''})}
-    else d.text=$('#fText').value.trim();
+    else{d.text=$('#fText').value.trim();d.tr=type==='esp'?$('#fTr').value.trim():''}
     d.photos=ph;
     if(!(d.text||d.ingr||d.steps||d.title||ph.length)){toast('Пустая запись');return}
+    const dupe=findDupe(d,id);
+    if(dupe&&!$('#ok').dataset.dup){$('#ok').dataset.dup=1;$('#ok').textContent='Всё равно сохранить';
+      $('#ok').closest('.btns').insertAdjacentHTML('beforebegin',`<div class="found" style="font-size:14px;margin-top:12px">⚠️ Такая запись уже есть в Копилке (${TYPES[dupe.type].n}${dupe.source?', '+esc(dupe.source):''}): «${esc(plain(dupe).slice(0,90))}…»<br>Нажмите «Всё равно сохранить» или «Отмена».</div>`);
+      $('#panel').scrollTop=1e6;toast('Такая запись уже есть');return}
     removed.filter(x=>!ph.includes(x)).forEach(x=>phDel(x).catch(()=>{}));editCancel=null;
     if(id)Object.assign(i,d,{updated:Date.now()});else items.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now(),fav:false,...d});
     save();closeSheet();render();toast('Сохранено');runOCR();
@@ -241,7 +253,7 @@ function plain(i){
   const T=TYPES[i.type].n;let s=(i.title?i.title+'\n\n':'');
   const c=i.type==='cock';
   if(isRec(i.type))s+=(i.time?(c?'Бокал: ':'Время: ')+i.time+'\n':'')+(i.serv?(c?'Крепость: ':'Порций: ')+i.serv+'\n':'')+(i.ingr?'\nИнгредиенты:\n'+i.ingr+'\n':'')+(i.steps?'\nПриготовление:\n'+i.steps+'\n':'');
-  else s+=i.text+'\n';
+  else s+=i.text+'\n'+(i.tr?'\n'+i.tr+'\n':'');
   if(i.source)s+='\n— '+i.source;if(!s.trim()&&(i.photos||[]).length)s=TYPES[i.type].n+' (фото)';return s.trim();
 }
 function view(id){
@@ -252,7 +264,7 @@ function view(id){
    ${isRec(i.type)?`${i.time||i.serv?`<div class="src">${i.time?(i.type==='cock'?'🍸 ':'⏱ ')+esc(i.time):''} ${i.serv?(i.type==='cock'?' · ':' · порций: ')+esc(i.serv):''}</div>`:''}
      ${i.ingr?`<h3>Ингредиенты</h3><div class="text">${esc(i.ingr)}</div>`:''}
      ${i.steps?`<h3>Приготовление</h3><div class="text">${esc(i.steps)}</div>`:''}`
-   :`<div class="text ${i.type!=='toast'?'q':''}">${esc(i.text)}</div>`}
+   :`<div class="text ${i.type!=='toast'&&i.type!=='esp'&&i.type!=='mus'?'q':''}">${esc(i.text)}</div>${i.tr?`<div class="tr">${esc(i.tr)}</div>`:''}`}
    ${i.source?`<div class="src">— ${esc(i.source)}</div>`:''}
    ${(i.photos||[]).map(p=>`<img class="vph" data-ph="${p}" data-k="full" alt="">`).join('')}
    ${(i.photos||[]).length?(i.ocr?`<h3>Текст с фото (распознан)</h3><div class="ocrtxt" id="vOcr">${esc(i.ocr)}</div>
@@ -277,7 +289,8 @@ function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.r
 
 function menu(){
   openSheet(`<h2>Меню</h2><div class="menu">
-   <a href="#" id="mExp">💾 Сохранить резервную копию (файл)</a>
+   <a href="#" id="mCol">📄 Подборка: печать или отправка</a>
+   <a href="#" id="mExp">💾 Резервная копия: сохранить или отправить</a>
    <a href="#" id="mImp">📂 Загрузить из резервной копии</a>
    <a href="#" id="mTg">✈️ Загрузить из Telegram</a>
    <a href="#" id="mInfo">ℹ️ Где хранятся данные</a></div>
@@ -289,19 +302,13 @@ function menu(){
   (async()=>{const n=items.reduce((a,i)=>a+(i.photos||[]).length,0);let t=`Фото: ${n} шт.`;
     try{const e=await navigator.storage.estimate();const mb=x=>(x/1048576).toFixed(0);t+=` · занято ${mb(e.usage)} МБ, доступно ещё ≈ ${(((e.quota-e.usage)/1073741824)).toFixed(1).replace('.',',')} ГБ`}catch(err){}
     const el=$('#phStat');if(el)el.textContent=t})();
-  $('#mExp').onclick=e=>{e.preventDefault();exportData()};
+  $('#mExp').onclick=e=>{e.preventDefault();backupSheet(false)};
+  $('#mCol').onclick=e=>{e.preventDefault();collection()};
   $('#mImp').onclick=e=>{e.preventDefault();$('#importFile').click()};
   $('#mTg').onclick=e=>{e.preventDefault();$('#tgFile').click()};
   $('#mInfo').onclick=e=>{e.preventDefault();openSheet(`<h2>Где хранятся данные</h2><div class="text">Все записи и фото хранятся только на этом телефоне, внутри браузера. Интернет не нужен, никуда ничего не отправляется.
 
 Важно: если очистить данные браузера Chrome или удалить его, записи пропадут. Поэтому время от времени делайте «Резервную копию»: это файл .json (вместе с фото) в папке «Загрузки». Его можно перекинуть на компьютер или флешку, а потом загрузить обратно через меню.</div><div class="btns"><button class="btn" onclick="closeSheet()">Понятно</button></div>`)};
-}
-async function exportData(){
-  toast('Готовлю копию…');const photos={};
-  for(const i of items)for(const p of i.photos||[]){try{const v=await phGet(p);if(v)photos[p]=await b2d(v.full)}catch(e){}}
-  const blob=new Blob([JSON.stringify({app:'kopilka',v:2,date:new Date().toISOString(),items,photos})],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kopilka-'+new Date().toISOString().slice(0,10)+'.json';
-  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Файл сохранён в «Загрузки»');
 }
 $('#importFile').onchange=e=>{
   const f=e.target.files[0];if(!f)return;const r=new FileReader();
@@ -338,12 +345,15 @@ $('#tgFile').onchange=e=>{
     if(!msgs){toast('Это не экспорт Telegram в формате JSON');return}
     const have=new Set(items.map(i=>i.id));
     const all=msgs.filter(m=>m&&m.type==='message').map(tgParse);
-    const list=all.filter(p=>(p.text||(p.ph&&imgs[p.ph]))&&!have.has(p.tgId));
-    const dup=all.filter(p=>have.has(p.tgId)).length,empty=all.length-list.length-dup;
+    const keys=new Set(items.map(dupKey).filter(k=>k.length>=12));
+    const isDup=p=>{if(have.has(p.tgId))return true;const k=dupKey({type:'aph',text:p.text});if(k.length<12)return false;if(keys.has(k))return true;keys.add(k);return false};
+    const marks=all.map(p=>(p.text||(p.ph&&imgs[p.ph]))?isDup(p):null);
+    const list=all.filter((p,n)=>marks[n]===false);
+    const dup=marks.filter(m=>m===true).length,empty=all.length-list.length-dup;
     if(!list.length){toast(dup?'Всё уже есть в Копилке':'Нет сообщений с текстом');return}
     let type='aph';
     openSheet(`<h2>Загрузка из Telegram</h2>
-     <div class="text">Найдено новых сообщений: <b>${list.length}</b>${dup?`<br>Уже есть в Копилке (пропущу): ${dup}`:''}${empty?`<br>Без текста (пропущу): ${empty}`:''}</div>
+     <div class="text">Найдено новых сообщений: <b>${list.length}</b>${dup?`<br>Повторы и уже сохранённые (пропущу): ${dup}`:''}${empty?`<br>Без текста (пропущу): ${empty}`:''}</div>
      <label>В какой раздел положить</label>
      <div class="types" id="tgTypes">${Object.entries(TYPES).filter(([k])=>!isRec(k)).map(([k,v])=>`<button data-k="${k}" style="--c:${v.c}" class="${k===type?'on':''}">${v.n}</button>`).join('')}</div>
      <label>Теги для всех (через запятую)</label><input id="tgTags" value="telegram">
@@ -362,6 +372,82 @@ $('#tgFile').onchange=e=>{
   };
   r.readAsText(jf);
 };
+
+/* ---- поиск без разницы е/ё и поиск повторов ---- */
+const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
+const dupKey=i=>norm(isRec(i.type)?(i.title||'')+' '+(i.ingr||''):i.text).replace(/[^a-zа-я0-9]/g,'');
+function findDupe(d,id){const k=dupKey(d);if(k.length<12)return null;return items.find(x=>x.id!==id&&dupKey(x)===k)||null}
+
+/* ---- резервная копия: вручную и сама раз в месяц ---- */
+const BK='kopilka_lastBackup',MONTH=30*864e5;
+const lsNum=k=>{try{return +localStorage.getItem(k)||0}catch(e){return 0}};
+const lsPut=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(e){}};
+async function makeBackup(){
+  const photos={};
+  for(const i of items)for(const p of i.photos||[]){try{const v=await phGet(p);if(v)photos[p]=await b2d(v.full)}catch(e){}}
+  return {blob:new Blob([JSON.stringify({app:'kopilka',v:2,date:new Date().toISOString(),items,photos})],{type:'application/json'}),day:new Date().toISOString().slice(0,10)}}
+function downloadBackup(b){
+  const a=document.createElement('a');a.href=URL.createObjectURL(b.blob);a.download='kopilka-'+b.day+'.json';
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);lsPut(BK,Date.now())}
+async function exportData(){toast('Готовлю копию…');downloadBackup(await makeBackup());toast('Файл сохранён в «Загрузки»')}
+async function backupSheet(auto){
+  openSheet(`<h2>Резервная копия</h2><div class="text">Готовлю копию…</div>`);
+  const b=await makeBackup();if(auto)downloadBackup(b);
+  const last=lsNum(BK),nPh=items.reduce((a,i)=>a+(i.photos||[]).length,0);
+  $('#panel').innerHTML=`<h2>Резервная копия</h2>
+   <div class="text">${auto?`Прошёл месяц — Копилка сохранила резервную копию в папку «Загрузки» (файл kopilka-${b.day}.json).\n\n`:''}В копии записей: ${items.length}${nPh?`, фото: ${nPh}`:''}.
+Чтобы копия не пропала вместе с телефоном, отправьте её себе — в Telegram «Избранное», на Google Диск или по почте.</div>
+   ${last&&!auto?`<div class="src" style="margin-top:8px">Последняя копия: ${new Date(last).toLocaleDateString('ru-RU')}</div>`:''}
+   <div class="btns"><button class="btn" id="bkShare">📤 Отправить копию</button></div>
+   <div class="btns"><button class="btn ghost" id="bkSave">💾 ${auto?'Сохранить ещё раз':'Сохранить в «Загрузки»'}</button><button class="btn ghost" id="bkClose">Готово</button></div>`;
+  $('#bkClose').onclick=closeSheet;
+  $('#bkSave').onclick=()=>{downloadBackup(b);toast('Файл сохранён в «Загрузки»')};
+  $('#bkShare').onclick=async()=>{
+    // .txt: Android разрешает делиться только файлами привычных типов; внутри тот же JSON, Копилка его загрузит
+    const f=new File([b.blob],'kopilka-'+b.day+'.txt',{type:'text/plain'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      try{await navigator.share({files:[f],title:'Копилка — резервная копия '+b.day});lsPut(BK,Date.now());toast('Копия отправлена')}catch(e){}
+    }else{downloadBackup(b);toast('Отправка недоступна — файл сохранён в «Загрузки»')}};
+}
+function backupDue(){
+  if(!items.length)return false;
+  const last=lsNum(BK)||Math.min(...items.map(i=>i.created||Date.now()));
+  return Date.now()-last>MONTH}
+
+/* ---- подборка для печати или отправки ---- */
+const PLURAL={aph:'Афоризмы',ext:'Выдержки',toast:'Тосты',rec:'Рецепты',cock:'Коктейли',esp:'Испанский',mus:'Музыка'};
+function collectionText(f,title){return (title?title+'\n\n':'')+f.map(plain).join('\n\n— — —\n\n')}
+function collection(){
+  const f=filtered();if(!f.length){toast('На экране нет записей для подборки');return}
+  const name=[fType!=='all'?PLURAL[fType]:'',fTag?'#'+fTag:'',fFav?'избранное':'',q?'«'+q+'»':''].filter(Boolean).join(' · ')||'Моя подборка';
+  const hasPh=f.some(i=>(i.photos||[]).length);
+  openSheet(`<h2>Подборка</h2>
+   <div class="text">В подборку попадут записи, которые сейчас показаны на экране: <b>${f.length}</b>.
+Чтобы выбрать другие, закройте это окно и выберите раздел, тег, ☆ или введите слово в поиск.</div>
+   <label>Заголовок</label><input id="colTitle" value="${esc(name)}">
+   ${hasPh?`<label style="display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="colPh" style="width:auto"> Печатать вместе с фото</label>`:''}
+   <div class="btns"><button class="btn" id="colPrint">🖨 Печать / PDF</button><button class="btn" id="colShare">📤 Отправить</button></div>
+   <div class="btns"><button class="btn ghost" id="colCopy">Копировать текстом</button></div>`);
+  const title=()=>$('#colTitle').value.trim();
+  $('#colCopy').onclick=()=>copy(collectionText(f,title()));
+  $('#colShare').onclick=async()=>{const t=collectionText(f,title());
+    if(navigator.share){try{await navigator.share({title:title(),text:t})}catch(e){}}else copy(t)};
+  $('#colPrint').onclick=()=>printCollection(f,title(),!!($('#colPh')&&$('#colPh').checked));
+}
+async function printCollection(f,title,withPh){
+  let pa=$('#printArea');if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa)}
+  toast('Готовлю к печати…');const out=[];
+  for(const i of f){
+    let ph='';if(withPh)for(const p of i.photos||[]){const u=await phURL(p,'full');if(u)ph+=`<img src="${u}" alt="">`}
+    const c=i.type==='cock',meta=[i.time,i.serv?(c?i.serv:'порций: '+i.serv):''].filter(Boolean).join(' · ');
+    const body=isRec(i.type)
+      ?`${meta?`<div class="pm">${esc(meta)}</div>`:''}${i.ingr?`<h3>Ингредиенты</h3><div class="pt">${esc(i.ingr)}</div>`:''}${i.steps?`<h3>Приготовление</h3><div class="pt">${esc(i.steps)}</div>`:''}`
+      :`<div class="pt">${esc(i.text||(withPh?'':i.ocr||''))}</div>${i.tr?`<div class="pt" style="font-style:italic;color:#444">${esc(i.tr)}</div>`:''}`;
+    out.push(`<div class="pi">${i.title?`<h2>${esc(i.title)}</h2>`:''}${body}${i.source?`<div class="ps">— ${esc(i.source)}</div>`:''}${ph}</div>`)}
+  pa.innerHTML=(title?`<h1>${esc(title)}</h1>`:'')+out.join('');
+  closeSheet();
+  await Promise.all([...pa.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));
+  setTimeout(()=>window.print(),150)}
 
 $('#tabs').onclick=e=>{const t=e.target.dataset.t;if(t){fType=t;fTag=null;render()}};
 $('#tagbar').onclick=e=>{const t=e.target.dataset.tag;if(t){fTag=fTag===t?null:t;render()}};
@@ -455,8 +541,10 @@ async function takeShare(){
   edit(null,{type:q.text.length>280?'ext':'aph',text:q.text,source:q.source,photos});
 }
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const shareLaunch=new URL(location.href).searchParams.has('share');
 render();
 takeShare();
+setTimeout(()=>{if(!shareLaunch&&backupDue())backupSheet(true)},2500);
 if(!asset('a-core')&&'serviceWorker' in navigator&&/^https?:$/.test(location.protocol))setTimeout(()=>['tesseract.min.js','core.js','worker.js','rus.bin','eng.bin'].forEach(n=>fetch('ocr/'+n).catch(()=>{})),15000);
 setTimeout(runOCR,1500);
 </script>
