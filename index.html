@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#f6f3ec;--card:#fff;--ink:#22261f;--mute:#7a7d72;--line:#e4dfd3;--acc:#2f4a3a;--acc2:#c9772f;--fav:#d4a017;
---t-aph:#5b6fb0;--t-ext:#8a5a9e;--t-toast:#c9772f;--t-rec:#3f8a5a;--t-cock:#b03a6a;--t-esp:#c4452f;--t-mus:#2f7ea0}
+--t-aph:#5b6fb0;--t-ext:#8a5a9e;--t-toast:#c9772f;--t-rec:#3f8a5a;--t-cock:#b03a6a;--t-esp:#c4452f;--t-mus:#2f7ea0;--t-bday:#c247a8}
 @media(prefers-color-scheme:dark){:root{--bg:#171915;--card:#22251f;--ink:#ecebe4;--mute:#9a9c91;--line:#34372f;--acc:#8fbf9f}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:90px}
@@ -82,6 +82,7 @@ textarea{min-height:90px;resize:vertical}
 #printArea .ps{font-style:italic;color:#444;margin-top:4pt;text-align:right}#printArea img{display:block;max-width:60%;max-height:9cm;margin-top:6pt}}
 .tr{color:var(--mute);font-style:italic;white-space:pre-wrap;margin-top:4px}
 .found{font-size:12px;color:var(--acc2);margin-top:4px}
+.bdn{font-size:13px;color:var(--mute);margin:-2px 0 6px}.bdn.on{color:var(--c);font-weight:600}
 #zoom{position:fixed;inset:0;background:#000;z-index:30;display:none;overflow:auto}
 #zoom.show{display:block}#zoom img{width:100%;min-height:100%;object-fit:contain}
 #zoom button{position:fixed;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:22px}
@@ -109,7 +110,7 @@ textarea{min-height:90px;resize:vertical}
 <div id="zoom"><img id="zoomImg" alt=""><button id="zoomX">✕</button></div>
 
 <script>
-const TYPES={aph:{n:'Афоризм',c:'var(--t-aph)'},ext:{n:'Выдержка',c:'var(--t-ext)'},toast:{n:'Тост',c:'var(--t-toast)'},rec:{n:'Рецепт',c:'var(--t-rec)'},cock:{n:'Коктейль',c:'var(--t-cock)'},esp:{n:'Испанский',c:'var(--t-esp)'},mus:{n:'Музыка',c:'var(--t-mus)'}};
+const TYPES={aph:{n:'Афоризм',c:'var(--t-aph)'},ext:{n:'Выдержка',c:'var(--t-ext)'},toast:{n:'Тост',c:'var(--t-toast)'},rec:{n:'Рецепт',c:'var(--t-rec)'},cock:{n:'Коктейль',c:'var(--t-cock)'},esp:{n:'Испанский',c:'var(--t-esp)'},mus:{n:'Музыка',c:'var(--t-mus)'},bday:{n:'День Рождения',c:'var(--t-bday)'}};
 const isRec=t=>t==='rec'||t==='cock';
 const KEY='kopilka_v1';
 let items=load(), fType='all', fTag=null, fFav=false, q='';
@@ -153,8 +154,8 @@ function renderTabs(){
 function filtered(){
   const s=norm(q);
   return items.filter(i=>(fType==='all'||i.type===fType)&&(!fFav||i.fav)&&(!fTag||(i.tags||[]).includes(fTag))&&
-    (!s||norm([i.title,i.text,i.tr,i.source,i.ingr,i.steps,i.ocr,(i.tags||[]).join(' ')].join(' ')).includes(s)))
-   .sort((a,b)=>b.created-a.created);
+    (!s||norm([i.title,i.text,i.tr,i.source,i.ingr,i.steps,i.ocr,bdStr(i),(i.tags||[]).join(' ')].join(' ')).includes(s)))
+   .sort(fType==='bday'?(a,b)=>bdDays(a)-bdDays(b)||b.created-a.created:(a,b)=>b.created-a.created);
 }
 function renderTags(){
   const pool=items.filter(i=>fType==='all'||i.type===fType), m={};
@@ -166,8 +167,8 @@ function snip(t,q){const k=norm(t).indexOf(norm(q));return t.slice(Math.max(0,k-
 function cardHTML(i){
   const T=TYPES[i.type], body=isRec(i.type)?(i.ingr||i.text||''):i.text;
   return `<div class="card" style="--c:${T.c}" data-id="${i.id}">
-   <div class="meta"><span class="badge">${T.n}</span>${i.type==='rec'&&i.time?`<span>⏱ ${esc(i.time)}</span>`:''}${i.type==='cock'&&i.time?`<span>🍸 ${esc(i.time)}</span>`:''}<button class="star ${i.fav?'on':''}" data-star="${i.id}">★</button></div>
-   ${i.title?`<div class="title">${esc(i.title)}</div>`:''}
+   <div class="meta"><span class="badge">${T.n}</span>${i.type==='rec'&&i.time?`<span>⏱ ${esc(i.time)}</span>`:''}${i.type==='cock'&&i.time?`<span>🍸 ${esc(i.time)}</span>`:''}${i.type==='bday'&&bdStr(i)?`<span>🎂 ${esc(bdStr(i))}</span>`:''}<button class="star ${i.fav?'on':''}" data-star="${i.id}">★</button></div>
+   ${i.title?`<div class="title">${esc(i.title)}</div>`:''}${i.type==='bday'&&bdStr(i)?`<div class="bdn${bdNext(i).days?'':' on'}">${bdWhen(i)}</div>`:''}
    ${(i.photos||[]).length?`<img class="cthumb" data-ph="${i.photos[0]}" alt="">${i.photos.length>1?`<div class="phcount">📷 ещё ${i.photos.length-1}</div>`:''}`:''}
    ${body?`<div class="text clamp ${i.type==='aph'||i.type==='ext'?'q':''}">${esc(body)}</div>`:''}${i.tr?`<div class="tr clamp">${esc(i.tr)}</div>`:''}
    ${i.source?`<div class="src">— ${esc(i.source)}</div>`:''}
@@ -196,6 +197,10 @@ function edit(id,pre){
   openSheet(`<h2>${id?'Редактировать':'Новая запись'}</h2>
    <div class="types" id="ftypes">${Object.entries(TYPES).map(([k,v])=>`<button data-k="${k}" style="--c:${v.c}" class="${k===type?'on':''}">${v.n}</button>`).join('')}</div>
    <label id="lTitle">Название</label><input id="fTitle" value="${esc(i.title)}">
+   <div id="bdF"><label>Дата рождения (год — если знаете)</label>
+     <div class="row"><input id="fBdD" inputmode="numeric" maxlength="2" placeholder="день" style="flex:.8;min-width:0" value="${bdStr(i)?i.bd.d:''}">
+     <select id="fBdM" style="flex:1.6;min-width:0"><option value="">месяц</option>${MON.map((m,k)=>`<option value="${k+1}"${bdStr(i)&&i.bd.m===k+1?' selected':''}>${m}</option>`).join('')}</select>
+     <input id="fBdY" inputmode="numeric" maxlength="4" placeholder="год" style="min-width:0" value="${bdStr(i)&&i.bd.y?i.bd.y:''}"></div></div>
    <div id="recF">
      <div class="row"><div><label id="lTime">Время</label><input id="fTime" value="${esc(i.time)}"></div>
      <div><label id="lServ">Порций</label><input id="fServ" value="${esc(i.serv)}"></div></div>
@@ -205,7 +210,7 @@ function edit(id,pre){
    <div id="txtF"><label id="lText">Текст</label><textarea id="fText" style="min-height:130px">${esc(i.text)}</textarea></div>
    <div id="trF"><label>Перевод</label><textarea id="fTr">${esc(i.tr)}</textarea></div>
    <div class="phbtns"><button class="btn ghost" id="bPaste">📋 Вставить из буфера</button></div>
-   <label>Фото (например, страница книги или рецепт из журнала)</label>
+   <label id="lPh">Фото (например, страница книги или рецепт из журнала)</label>
    <div class="phs" id="fPhs"></div>
    <div class="phbtns"><button class="btn ghost" id="bCam">📷 Снять</button><button class="btn ghost" id="bGal">🖼 Из галереи</button></div>
    <label id="lSrc">Источник / автор</label><input id="fSrc" value="${esc(i.source)}">
@@ -220,15 +225,17 @@ function edit(id,pre){
   $('#camIn').onchange=pick;$('#galIn').onchange=pick;
   $('#bCam').onclick=()=>$('#camIn').click();$('#bGal').onclick=()=>$('#galIn').click();
   const sync=()=>{
-    const r=isRec(type),c=type==='cock';
+    const r=isRec(type),c=type==='cock',b=type==='bday';
     $('#recF').style.display=r?'':'none';$('#txtF').style.display=r?'none':'';$('#trF').style.display=type==='esp'?'':'none';
-    $('#lTitle').textContent=c?'Название коктейля':r?'Название блюда':type==='mus'?'Название песни или произведения':'Заголовок (необязательно)';
+    $('#bdF').style.display=b?'':'none';$('#lSrc').style.display=$('#fSrc').style.display=b?'none':'';
+    $('#lPh').textContent=b?'Фото (например, открытка)':'Фото (например, страница книги или рецепт из журнала)';
+    $('#lTitle').textContent=c?'Название коктейля':r?'Название блюда':type==='mus'?'Название песни или произведения':b?'Имя':'Заголовок (необязательно)';
     $('#lTime').textContent=c?'Бокал / подача':'Время';$('#fTime').placeholder=c?'хайбол, лёд':'40 мин';
     $('#lServ').textContent=c?'Крепость':'Порций';$('#fServ').placeholder=c?'крепкий / слабый / б/а':'4';
     $('#lIngr').textContent=c?'Ингредиенты (по строке, с мл)':'Ингредиенты (по строке)';
     $('#fIngr').placeholder=c?'Ром 50 мл\nСок лайма 25 мл\nСироп 15 мл':'';
     $('#lSrc').textContent=type==='ext'?'Книга, автор, страница':r?'Откуда рецепт':type==='mus'?'Исполнитель, автор или ссылка':'Автор / источник';
-    $('#lText').textContent=type==='toast'?'Текст тоста':type==='ext'?'Выдержка':type==='esp'?'По-испански':type==='mus'?'Слова, строчки или заметка':'Текст';
+    $('#lText').textContent=type==='toast'?'Текст тоста':type==='ext'?'Выдержка':type==='esp'?'По-испански':type==='mus'?'Слова, строчки или заметка':b?'Проект поздравления':'Текст';
   };sync();
   $('#ftypes').onclick=e=>{const k=e.target.dataset.k;if(!k)return;type=k;[...$('#ftypes').children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));sync()};
   $('#cancel').onclick=()=>{added.forEach(x=>phDel(x).catch(()=>{}));closeSheet()};
@@ -237,8 +244,13 @@ function edit(id,pre){
     const d={type,title:$('#fTitle').value.trim(),source:$('#fSrc').value.trim(),tags:[...new Set(tagsOf($('#fTags').value))]};
     if(isRec(type)){Object.assign(d,{time:$('#fTime').value.trim(),serv:$('#fServ').value.trim(),ingr:$('#fIngr').value.trim(),steps:$('#fSteps').value.trim(),text:''})}
     else{d.text=$('#fText').value.trim();d.tr=type==='esp'?$('#fTr').value.trim():''}
+    d.bd=null;
+    if(type==='bday'){const sD=$('#fBdD').value.trim(),sM=$('#fBdM').value,sY=$('#fBdY').value.trim();
+      if(sD||sM||sY){const D=+sD,M=+sM,Y=sY?(+sY||-1):0;
+        if(!bdValid(D,M,Y)){toast(sD&&sM?'Проверьте дату рождения — такой даты нет':'Укажите день и месяц рождения');return}
+        d.bd={d:D,m:M,y:Y}}}
     d.photos=ph;
-    if(!(d.text||d.ingr||d.steps||d.title||ph.length)){toast('Пустая запись');return}
+    if(!(d.text||d.ingr||d.steps||d.title||ph.length||d.bd)){toast('Пустая запись');return}
     const dupe=findDupe(d,id);
     if(dupe&&!$('#ok').dataset.dup){$('#ok').dataset.dup=1;$('#ok').textContent='Всё равно сохранить';
       $('#ok').closest('.btns').insertAdjacentHTML('beforebegin',`<div class="found" style="font-size:14px;margin-top:12px">⚠️ Такая запись уже есть в Копилке (${TYPES[dupe.type].n}${dupe.source?', '+esc(dupe.source):''}): «${esc(plain(dupe).slice(0,90))}…»<br>Нажмите «Всё равно сохранить» или «Отмена».</div>`);
@@ -251,6 +263,7 @@ function edit(id,pre){
 
 function plain(i){
   const T=TYPES[i.type].n;let s=(i.title?i.title+'\n\n':'');
+  if(i.type==='bday'&&bdStr(i))s=(i.title?i.title+'\n':'')+'День рождения: '+bdStr(i)+'\n\n';
   const c=i.type==='cock';
   if(isRec(i.type))s+=(i.time?(c?'Бокал: ':'Время: ')+i.time+'\n':'')+(i.serv?(c?'Крепость: ':'Порций: ')+i.serv+'\n':'')+(i.ingr?'\nИнгредиенты:\n'+i.ingr+'\n':'')+(i.steps?'\nПриготовление:\n'+i.steps+'\n':'');
   else s+=i.text+'\n'+(i.tr?'\n'+i.tr+'\n':'');
@@ -261,10 +274,11 @@ function view(id){
   openSheet(`<div class="view" style="--c:${T.c}">
    <div class="meta"><span class="badge">${T.n}</span><span>${new Date(i.created).toLocaleDateString('ru-RU')}</span></div>
    ${i.title?`<h2>${esc(i.title)}</h2>`:''}
+   ${i.type==='bday'&&bdStr(i)?`<div class="src" style="margin:0 0 10px">🎂 ${esc(bdStr(i))}<br>${bdWhen(i)}</div>`:''}
    ${isRec(i.type)?`${i.time||i.serv?`<div class="src">${i.time?(i.type==='cock'?'🍸 ':'⏱ ')+esc(i.time):''} ${i.serv?(i.type==='cock'?' · ':' · порций: ')+esc(i.serv):''}</div>`:''}
      ${i.ingr?`<h3>Ингредиенты</h3><div class="text">${esc(i.ingr)}</div>`:''}
      ${i.steps?`<h3>Приготовление</h3><div class="text">${esc(i.steps)}</div>`:''}`
-   :`<div class="text ${i.type!=='toast'&&i.type!=='esp'&&i.type!=='mus'?'q':''}">${esc(i.text)}</div>${i.tr?`<div class="tr">${esc(i.tr)}</div>`:''}`}
+   :`${i.type==='bday'?`<h3>Проект поздравления</h3>${i.text?'':`<div class="src">Пока не написано — нажмите «Изменить».</div>`}`:''}<div class="text ${i.type!=='toast'&&i.type!=='esp'&&i.type!=='mus'&&i.type!=='bday'?'q':''}">${esc(i.text)}</div>${i.tr?`<div class="tr">${esc(i.tr)}</div>`:''}`}
    ${i.source?`<div class="src">— ${esc(i.source)}</div>`:''}
    ${(i.photos||[]).map(p=>`<img class="vph" data-ph="${p}" data-k="full" alt="">`).join('')}
    ${(i.photos||[]).length?(i.ocr?`<h3>Текст с фото (распознан)</h3><div class="ocrtxt" id="vOcr">${esc(i.ocr)}</div>
@@ -275,10 +289,10 @@ function view(id){
    <div class="btns"><button class="btn red" id="vDel">Удалить</button><button class="btn" id="vEdit">Изменить</button></div></div>`);
   editCancel=null;hydrate($('#panel'));
   $('#panel').querySelectorAll('.vph').forEach(im=>im.onclick=()=>{$('#zoomImg').src=im.src;$('#zoom').classList.add('show')});
-  $('#vCopy').onclick=()=>copy(plain(i));
+  $('#vCopy').onclick=()=>copy(sendTxt(i));
   if($('#vOcrCopy')){$('#vOcrCopy').onclick=()=>copy(i.ocr);
     $('#vOcrMove').onclick=()=>{if(isRec(i.type))i.steps=(i.steps?i.steps+'\n\n':'')+i.ocr;else i.text=(i.text?i.text+'\n\n':'')+i.ocr;save();render();view(i.id);toast('Текст добавлен в запись — можно поправить через «Изменить»')}}
-  $('#vShare').onclick=async()=>{const txt=plain(i);if(!navigator.share){copy(txt);return}
+  $('#vShare').onclick=async()=>{const txt=sendTxt(i);if(!navigator.share){copy(txt);return}
     try{const files=[];for(const p of i.photos||[]){const v=await phGet(p);if(v)files.push(new File([v.full],p+'.jpg',{type:'image/jpeg'}))}
       if(files.length&&navigator.canShare&&navigator.canShare({files}))await navigator.share({text:txt,files});else await navigator.share({text:txt})}catch(e){}};
   $('#vEdit').onclick=()=>edit(id);
@@ -373,9 +387,29 @@ $('#tgFile').onchange=e=>{
   r.readAsText(jf);
 };
 
+/* ---- дни рождения: дата, сколько дней осталось, сколько лет исполнится ---- */
+const MON=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const MONG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const plur=(n,a,b,c)=>{const m=n%100,k=n%10;return m>10&&m<20?c:k===1?a:k>1&&k<5?b:c};
+// bd = {d:день, m:месяц, y:год или 0, если год неизвестен}
+const bdStr=i=>i&&i.bd&&i.bd.d>0&&MONG[i.bd.m-1]?`${i.bd.d} ${MONG[i.bd.m-1]}${i.bd.y?' '+i.bd.y:''}`:'';
+function bdValid(D,M,Y){
+  if(!(Number.isInteger(D)&&Number.isInteger(M)&&M>=1&&M<=12&&D>=1&&D<=[31,29,31,30,31,30,31,31,30,31,30,31][M-1]))return false;
+  return Y===0||(Number.isInteger(Y)&&Y>=1900&&Y<=new Date().getFullYear()&&new Date(Y,M-1,D).getDate()===D)}
+function bdNext(i){
+  if(!bdStr(i))return null;const n=new Date(),t=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+  let y=t.getFullYear(),dt=new Date(y,i.bd.m-1,i.bd.d);if(dt<t)dt=new Date(++y,i.bd.m-1,i.bd.d);
+  return {days:Math.round((dt-t)/864e5),age:i.bd.y?y-i.bd.y:0}}
+const bdDays=i=>{const n=bdNext(i);return n?n.days:999};
+function bdWhen(i){
+  const n=bdNext(i);if(!n)return '';
+  const w=n.days===0?'🎉 сегодня!':n.days===1?'завтра':`через ${n.days} ${plur(n.days,'день','дня','дней')}`;
+  return w+(n.age>0?` · ${n.days?'исполнится':'исполняется'} ${n.age}`:'')}
+const sendTxt=i=>i.type==='bday'&&i.text?i.text:plain(i);
+
 /* ---- поиск без разницы е/ё и поиск повторов ---- */
 const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
-const dupKey=i=>norm(isRec(i.type)?(i.title||'')+' '+(i.ingr||''):i.text).replace(/[^a-zа-я0-9]/g,'');
+const dupKey=i=>norm(isRec(i.type)?(i.title||'')+' '+(i.ingr||''):i.type==='bday'?(i.title||'')+' '+bdStr(i):i.text).replace(/[^a-zа-я0-9]/g,'');
 function findDupe(d,id){const k=dupKey(d);if(k.length<12)return null;return items.find(x=>x.id!==id&&dupKey(x)===k)||null}
 
 /* ---- резервная копия: вручную и сама раз в месяц ---- */
@@ -415,7 +449,7 @@ function backupDue(){
   return Date.now()-last>MONTH}
 
 /* ---- подборка для печати или отправки ---- */
-const PLURAL={aph:'Афоризмы',ext:'Выдержки',toast:'Тосты',rec:'Рецепты',cock:'Коктейли',esp:'Испанский',mus:'Музыка'};
+const PLURAL={aph:'Афоризмы',ext:'Выдержки',toast:'Тосты',rec:'Рецепты',cock:'Коктейли',esp:'Испанский',mus:'Музыка',bday:'День Рождения'};
 function collectionText(f,title){return (title?title+'\n\n':'')+f.map(plain).join('\n\n— — —\n\n')}
 function collection(){
   const f=filtered();if(!f.length){toast('На экране нет записей для подборки');return}
@@ -442,7 +476,7 @@ async function printCollection(f,title,withPh){
     const c=i.type==='cock',meta=[i.time,i.serv?(c?i.serv:'порций: '+i.serv):''].filter(Boolean).join(' · ');
     const body=isRec(i.type)
       ?`${meta?`<div class="pm">${esc(meta)}</div>`:''}${i.ingr?`<h3>Ингредиенты</h3><div class="pt">${esc(i.ingr)}</div>`:''}${i.steps?`<h3>Приготовление</h3><div class="pt">${esc(i.steps)}</div>`:''}`
-      :`<div class="pt">${esc(i.text||(withPh?'':i.ocr||''))}</div>${i.tr?`<div class="pt" style="font-style:italic;color:#444">${esc(i.tr)}</div>`:''}`;
+      :`${i.type==='bday'&&bdStr(i)?`<div class="pm">🎂 ${esc(bdStr(i))}</div>`:''}<div class="pt">${esc(i.text||(withPh?'':i.ocr||''))}</div>${i.tr?`<div class="pt" style="font-style:italic;color:#444">${esc(i.tr)}</div>`:''}`;
     out.push(`<div class="pi">${i.title?`<h2>${esc(i.title)}</h2>`:''}${body}${i.source?`<div class="ps">— ${esc(i.source)}</div>`:''}${ph}</div>`)}
   pa.innerHTML=(title?`<h1>${esc(title)}</h1>`:'')+out.join('');
   closeSheet();
@@ -522,7 +556,7 @@ async function pasteInto(){
   if(!clip.trim()){toast('Буфер пуст или нет доступа. Нажмите в поле и удерживайте → «Вставить»');return}
   const recF=$('#recF').style.display!=='none';
   if(recF){const s=$('#fSteps');s.value=(s.value.trim()?s.value.trim()+'\n\n':'')+clip.trim();toast('Вставлено в «Приготовление»');return}
-  const q=splitQuote(clip),f=$('#fText');
+  const q=$('#fSrc').style.display==='none'?{text:clip.trim(),source:''}:splitQuote(clip),f=$('#fText');
   f.value=(f.value.trim()?f.value.trim()+'\n\n':'')+q.text;
   if(q.source&&!$('#fSrc').value.trim())$('#fSrc').value=q.source;
   toast('Вставлено')}
