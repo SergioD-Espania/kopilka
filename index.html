@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#f6f3ec;--card:#fff;--ink:#22261f;--mute:#7a7d72;--line:#e4dfd3;--acc:#2f4a3a;--acc2:#c9772f;--fav:#d4a017;
---t-aph:#5b6fb0;--t-ext:#8a5a9e;--t-toast:#c9772f;--t-rec:#3f8a5a;--t-cock:#b03a6a;--t-esp:#c4452f;--t-mus:#2f7ea0;--t-bday:#c247a8}
+--t-aph:#5b6fb0;--t-ext:#8a5a9e;--t-toast:#c9772f;--t-rec:#3f8a5a;--t-cock:#b03a6a;--t-esp:#c4452f;--t-mus:#2f7ea0;--t-bday:#c247a8;--t-note:#a67f0c;--t-misc:#5c6f82}
 @media(prefers-color-scheme:dark){:root{--bg:#171915;--card:#22251f;--ink:#ecebe4;--mute:#9a9c91;--line:#34372f;--acc:#8fbf9f}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:90px}
@@ -110,8 +110,9 @@ textarea{min-height:90px;resize:vertical}
 <div id="zoom"><img id="zoomImg" alt=""><button id="zoomX">✕</button></div>
 
 <script>
-const TYPES={aph:{n:'Афоризм',c:'var(--t-aph)'},ext:{n:'Выдержка',c:'var(--t-ext)'},toast:{n:'Тост',c:'var(--t-toast)'},rec:{n:'Рецепт',c:'var(--t-rec)'},cock:{n:'Коктейль',c:'var(--t-cock)'},esp:{n:'Испанский',c:'var(--t-esp)'},mus:{n:'Музыка',c:'var(--t-mus)'},bday:{n:'День Рождения',c:'var(--t-bday)'}};
+const TYPES={aph:{n:'Афоризм',c:'var(--t-aph)'},ext:{n:'Выдержка',c:'var(--t-ext)'},toast:{n:'Тост',c:'var(--t-toast)'},rec:{n:'Рецепт',c:'var(--t-rec)'},cock:{n:'Коктейль',c:'var(--t-cock)'},esp:{n:'Испанский',c:'var(--t-esp)'},mus:{n:'Музыка',c:'var(--t-mus)'},bday:{n:'День Рождения',c:'var(--t-bday)'},note:{n:'Быстрая заметка',c:'var(--t-note)'},misc:{n:'Важные мелочи',c:'var(--t-misc)'}};
 const isRec=t=>t==='rec'||t==='cock';
+const noSrc=t=>t==='bday'||t==='note'||t==='misc'; // разделы без поля «Автор / источник»
 const KEY='kopilka_v1';
 let items=load(), fType='all', fTag=null, fFav=false, q='';
 
@@ -225,18 +226,19 @@ function edit(id,pre){
   $('#camIn').onchange=pick;$('#galIn').onchange=pick;
   $('#bCam').onclick=()=>$('#camIn').click();$('#bGal').onclick=()=>$('#galIn').click();
   const sync=()=>{
-    const r=isRec(type),c=type==='cock',b=type==='bday';
+    const r=isRec(type),c=type==='cock',b=type==='bday',ns=noSrc(type);
     $('#recF').style.display=r?'':'none';$('#txtF').style.display=r?'none':'';$('#trF').style.display=type==='esp'?'':'none';
-    $('#bdF').style.display=b?'':'none';$('#lSrc').style.display=$('#fSrc').style.display=b?'none':'';
-    $('#lPh').textContent=b?'Фото (например, открытка)':'Фото (например, страница книги или рецепт из журнала)';
+    $('#bdF').style.display=b?'':'none';$('#lSrc').style.display=$('#fSrc').style.display=ns?'none':'';
+    $('#lPh').textContent=b?'Фото (например, открытка)':ns?'Фото (необязательно)':'Фото (например, страница книги или рецепт из журнала)';
     $('#lTitle').textContent=c?'Название коктейля':r?'Название блюда':type==='mus'?'Название песни или произведения':b?'Имя':'Заголовок (необязательно)';
     $('#lTime').textContent=c?'Бокал / подача':'Время';$('#fTime').placeholder=c?'хайбол, лёд':'40 мин';
     $('#lServ').textContent=c?'Крепость':'Порций';$('#fServ').placeholder=c?'крепкий / слабый / б/а':'4';
     $('#lIngr').textContent=c?'Ингредиенты (по строке, с мл)':'Ингредиенты (по строке)';
     $('#fIngr').placeholder=c?'Ром 50 мл\nСок лайма 25 мл\nСироп 15 мл':'';
     $('#lSrc').textContent=type==='ext'?'Книга, автор, страница':r?'Откуда рецепт':type==='mus'?'Исполнитель, автор или ссылка':'Автор / источник';
-    $('#lText').textContent=type==='toast'?'Текст тоста':type==='ext'?'Выдержка':type==='esp'?'По-испански':type==='mus'?'Слова, строчки или заметка':b?'Проект поздравления':'Текст';
+    $('#lText').textContent=type==='toast'?'Текст тоста':type==='ext'?'Выдержка':type==='esp'?'По-испански':type==='mus'?'Слова, строчки или заметка':b?'Проект поздравления':type==='note'?'Заметка':type==='misc'?'Что важно не забыть':'Текст';
   };sync();
+  if(!id&&type==='note')$('#fText').focus();
   $('#ftypes').onclick=e=>{const k=e.target.dataset.k;if(!k)return;type=k;[...$('#ftypes').children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));sync()};
   $('#cancel').onclick=()=>{added.forEach(x=>phDel(x).catch(()=>{}));closeSheet()};
   editCancel=()=>added.forEach(x=>phDel(x).catch(()=>{}));
@@ -278,7 +280,7 @@ function view(id){
    ${isRec(i.type)?`${i.time||i.serv?`<div class="src">${i.time?(i.type==='cock'?'🍸 ':'⏱ ')+esc(i.time):''} ${i.serv?(i.type==='cock'?' · ':' · порций: ')+esc(i.serv):''}</div>`:''}
      ${i.ingr?`<h3>Ингредиенты</h3><div class="text">${esc(i.ingr)}</div>`:''}
      ${i.steps?`<h3>Приготовление</h3><div class="text">${esc(i.steps)}</div>`:''}`
-   :`${i.type==='bday'?`<h3>Проект поздравления</h3>${i.text?'':`<div class="src">Пока не написано — нажмите «Изменить».</div>`}`:''}<div class="text ${i.type!=='toast'&&i.type!=='esp'&&i.type!=='mus'&&i.type!=='bday'?'q':''}">${esc(i.text)}</div>${i.tr?`<div class="tr">${esc(i.tr)}</div>`:''}`}
+   :`${i.type==='bday'?`<h3>Проект поздравления</h3>${i.text?'':`<div class="src">Пока не написано — нажмите «Изменить».</div>`}`:''}<div class="text ${i.type==='aph'||i.type==='ext'?'q':''}">${esc(i.text)}</div>${i.tr?`<div class="tr">${esc(i.tr)}</div>`:''}`}
    ${i.source?`<div class="src">— ${esc(i.source)}</div>`:''}
    ${(i.photos||[]).map(p=>`<img class="vph" data-ph="${p}" data-k="full" alt="">`).join('')}
    ${(i.photos||[]).length?(i.ocr?`<h3>Текст с фото (распознан)</h3><div class="ocrtxt" id="vOcr">${esc(i.ocr)}</div>
@@ -449,7 +451,7 @@ function backupDue(){
   return Date.now()-last>MONTH}
 
 /* ---- подборка для печати или отправки ---- */
-const PLURAL={aph:'Афоризмы',ext:'Выдержки',toast:'Тосты',rec:'Рецепты',cock:'Коктейли',esp:'Испанский',mus:'Музыка',bday:'День Рождения'};
+const PLURAL={aph:'Афоризмы',ext:'Выдержки',toast:'Тосты',rec:'Рецепты',cock:'Коктейли',esp:'Испанский',mus:'Музыка',bday:'День Рождения',note:'Быстрые заметки',misc:'Важные мелочи'};
 function collectionText(f,title){return (title?title+'\n\n':'')+f.map(plain).join('\n\n— — —\n\n')}
 function collection(){
   const f=filtered();if(!f.length){toast('На экране нет записей для подборки');return}
