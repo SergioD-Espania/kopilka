@@ -47,6 +47,11 @@ h1 .dot{width:34px;height:34px;border-radius:11px;font-size:18px}
 .chip{flex:none;font-size:13px;padding:4px 11px;border-radius:14px;background:var(--line);color:var(--ink);border:0}
 .chip.on{background:var(--acc2);color:#fff}
 main{padding:6px 14px 10px}
+#list,#panel>*{zoom:var(--z,1)}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 6px}
+.seg button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;min-height:58px;padding:8px 2px 7px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;line-height:1;overflow-wrap:normal}
+.seg button span{font-family:Georgia,serif}.seg button small{font-size:11px;opacity:.8}
+.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 /* главный экран */
 .day{position:relative;background:var(--acc);color:var(--on);border-radius:22px;padding:14px 18px 16px;margin:4px 0 12px;overflow:hidden;box-shadow:var(--sh);transition:transform .12s}
 .day::after{content:"”";position:absolute;right:10px;bottom:-104px;font:230px/1 Georgia,serif;opacity:.13;pointer-events:none}
@@ -281,7 +286,7 @@ const tagsOf=s=>String(s||'').split(/[,#]/).map(t=>t.trim().toLowerCase()).filte
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800)}
 
 /* ---- значки: один стиль на всё приложение ---- */
-const IC={
+const IC={cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',font:'<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
  back:'<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
  plus:'<path d="M12 5v14"/><path d="M5 12h14"/>',
  more:'<circle cx="12" cy="5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="19" r="1.3" fill="currentColor"/>',
@@ -599,6 +604,7 @@ function view(id){
      <div class="btns"><button class="btn ghost" id="vOcrCopy">Копировать текст</button><button class="btn ghost" id="vOcrMove">Вставить в запись</button></div>`
      :`<div class="src" style="margin-top:8px">${ic('file')} ${ocrBusy?'Текст с фото распознаётся…':'Текст с фото ещё не распознан'}</div>`):''}
    ${(i.tags||[]).length?`<div class="tags">${i.tags.map(t=>`<span>#${esc(t)}</span>`).join('')}</div>`:''}
+   ${bd&&bdStr(i)?`<div class="btns"><button class="btn ghost" id="vCal">${ic('cal')}Напоминание в календарь</button></div>`:''}
    ${canCard(i)?`<div class="btns"><button class="btn warm" id="vCard">${ic('card')}Сделать открытку</button></div>`:''}
    <div class="btns"${canCard(i)?' style="margin-top:8px"':''}><button class="btn ghost" id="vCopy">${ic('copy')}Копировать</button><button class="btn ghost" id="vShare">${ic('share')}Поделиться</button></div>
    <div class="btns" style="margin-top:8px"><button class="btn red" id="vDel">${ic('trash')}Удалить</button><button class="btn" id="vEdit">${ic('edit')}Изменить</button></div></div>`);
@@ -619,6 +625,7 @@ function view(id){
     try{const files=[];for(const p of i.photos||[]){const v=await phGet(p);if(v)files.push(new File([v.full],p+'.jpg',{type:'image/jpeg'}))}
       if(files.length&&navigator.canShare&&navigator.canShare({files}))await navigator.share({text:txt,files});else await navigator.share({text:txt})}catch(e){}};
   $('#vEdit').onclick=()=>edit(id);
+  if($('#vCal'))$('#vCal').onclick=()=>toCalendar([i]);
   $('#vDel').onclick=()=>{const b=$('#vDel');if(b.dataset.c){(i.photos||[]).forEach(p=>phDel(p).catch(()=>{}));items=items.filter(x=>x.id!==id);save();closeSheet();render();toast('Удалено')}else{b.dataset.c=1;b.textContent='Точно удалить?'}};
 }
 
@@ -711,10 +718,13 @@ function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.r
 function menu(){
   openSheet(`<h2>Меню</h2><div class="menu">
    <a href="#" id="mCol">${ic('print')}Подборка: печать или отправка</a>
+   <a href="#" id="mCal">${ic('cal')}Дни рождения — в календарь телефона</a>
    <a href="#" id="mExp">${ic('save')}Резервная копия: сохранить или отправить</a>
    <a href="#" id="mImp">${ic('folder')}Загрузить из резервной копии</a>
    <a href="#" id="mTg">${ic('send')}Загрузить из Telegram</a>
    <a href="#" id="mInfo">${ic('info')}Где хранятся данные</a></div>
+   <div class="sec">${ic('font')}Размер текста в записях</div>
+   <div class="seg" id="zSeg">${ZOOMS.map(([z,n])=>`<button data-z="${z}" class="${getZoom()===z?'on':''}"><span style="font-size:${Math.round(17*z)}px">Аа</span><small>${n}</small></button>`).join('')}</div>
    <div class="src" style="margin-top:14px">Всего записей: ${items.length}</div>
    ${(()=>{const used=(localStorage.getItem(KEY)||'').length,cap=5e6,pct=Math.min(100,used/cap*100);
      return `<div class="src">Текст: занято ${pct<0.1?'меньше 0,1':pct.toFixed(1).replace('.',',')} % (≈ ${Math.round(used/1000)} тыс. из 5 млн знаков)</div>
@@ -726,6 +736,10 @@ function menu(){
     const el=$('#phStat');if(el)el.textContent=t})();
   $('#mExp').onclick=e=>{e.preventDefault();backupSheet(false)};
   $('#mCol').onclick=e=>{e.preventDefault();collection()};
+  $('#mCal').onclick=e=>{e.preventDefault();toCalendar(items.filter(x=>x.type==='bday'))};
+  $('#zSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;const z=+b.dataset.z;
+    try{localStorage.setItem(ZK,String(z))}catch(err){}applyZoom(z);
+    [...$('#zSeg').children].forEach(x=>x.classList.toggle('on',x===b));toast('Размер текста: '+b.querySelector('small').textContent.toLowerCase())};
   $('#mImp').onclick=e=>{e.preventDefault();$('#importFile').click()};
   $('#mTg').onclick=e=>{e.preventDefault();$('#tgFile').click()};
   $('#mInfo').onclick=e=>{e.preventDefault();openSheet(`<h2>Где хранятся данные</h2><div class="text">Все записи и фото хранятся только на этом телефоне, внутри браузера. Интернет не нужен, никуда ничего не отправляется.
@@ -813,6 +827,32 @@ function bdWhen(i){
   const n=bdNext(i);if(!n)return '';
   const w=n.days===0?'сегодня!':n.days===1?'завтра':`через ${n.days} ${plur(n.days,'день','дня','дней')}`;
   return w+(n.age>0?` · ${n.days?'исполнится':'исполняется'} ${n.age}`:'')}
+/* ---- размер текста в записях ---- */
+const ZK='kopilka_zoom',ZOOMS=[[.9,'Мелкий'],[1,'Обычный'],[1.15,'Крупный'],[1.3,'Огромный']];
+const getZoom=()=>{try{return +localStorage.getItem(ZK)||1}catch(e){return 1}};
+const applyZoom=z=>document.documentElement.style.setProperty('--z',z);
+applyZoom(getZoom());
+
+/* ---- дни рождения в календарь телефона (файл .ics: каждый год, напоминание накануне и в сам день) ---- */
+const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1');
+function icsFor(list){
+  const p=n=>String(n).padStart(2,'0'),now=new Date(),ymd=d=>d.getFullYear()+p(d.getMonth()+1)+p(d.getDate());
+  const st=now.getUTCFullYear()+p(now.getUTCMonth()+1)+p(now.getUTCDate())+'T'+p(now.getUTCHours())+p(now.getUTCMinutes())+'00Z';
+  const ev=list.filter(bdStr).map(i=>{
+    const nx=bdNext(i),t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()+(nx?nx.days:0));
+    const y=t.getFullYear(),start=new Date(y,i.bd.m-1,i.bd.d),end=new Date(y,i.bd.m-1,i.bd.d+1),name=i.title||'День рождения';
+    return ['BEGIN:VEVENT','UID:'+i.id+'@kopilka','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+ymd(start),'DTEND;VALUE=DATE:'+ymd(end),'RRULE:FREQ=YEARLY',
+      'SUMMARY:'+icsEsc('🎂 '+name),...(i.bd.y?['DESCRIPTION:'+icsEsc('Год рождения: '+i.bd.y)]:[]),'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Завтра день рождения: '+name),'TRIGGER:-PT15H','END:VALARM',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Сегодня день рождения: '+name),'TRIGGER:PT9H','END:VALARM','END:VEVENT'].join('\r\n')});
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Kopilka//RU','CALSCALE:GREGORIAN',...ev,'END:VCALENDAR'].join('\r\n')+'\r\n'}
+async function toCalendar(list){
+  list=list.filter(bdStr);if(!list.length){toast('Нет дней рождения с датой');return}
+  const f=new File([icsFor(list)],(list.length===1?'den-rozhdeniya':'dni-rozhdeniya')+'.ics',{type:'text/calendar'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Дни рождения'});return}catch(e){if(e&&e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+  toast('Файл сохранён в «Загрузки» — откройте его, чтобы добавить в календарь')}
 const sendTxt=i=>i.type==='bday'&&i.text?i.text:plain(i);
 
 /* ---- поиск без разницы е/ё и поиск повторов ---- */
