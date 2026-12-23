@@ -221,6 +221,18 @@ textarea{min-height:90px;resize:vertical}
 #upd{position:fixed;left:14px;right:14px;top:10px;z-index:9;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:16px;background:#2f4a3a;color:#fff;font-size:15px;box-shadow:0 6px 22px rgba(0,0,0,.35)}
 #upd span{flex:1}#upd button{border:0;border-radius:12px;padding:10px 16px;background:#fff;color:#2f4a3a;font:600 15px system-ui}
 .sws button{overflow-wrap:normal;word-break:normal;min-width:max-content;max-width:none}
+.decor{position:relative;margin:0 2px -13px;overflow:hidden;pointer-events:none}
+.decor canvas{display:block;width:100%;height:auto}
+.decor i{position:absolute;top:-10px;width:7px;height:7px;opacity:0;animation:fall 6s linear 4}
+.decor .snow{border-radius:50%;background:#9cc3dc}.decor .petal{border-radius:70% 0;background:#f0a3bd}.decor .leaf{width:9px;height:9px;border-radius:80% 0;background:#d9742a}
+.decor .conf{height:4px;background:#f0982a}.decor .conf:nth-of-type(3n){background:#e8547c}.decor .conf:nth-of-type(3n+1){background:#4fa8b8}
+@keyframes fall{0%{opacity:0;transform:none}12%{opacity:.9}80%{opacity:.9}100%{opacity:0;transform:translate(14px,100px) rotate(300deg)}}
+@media(prefers-reduced-motion:reduce){.decor i{display:none}}
+[hidden]{display:none!important}
+.trbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:6px}.trbar i{display:block;height:100%;background:var(--t-esp)}
+.trc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:210px;margin-top:10px;padding:22px 18px;text-align:center;border-radius:20px;background:color-mix(in srgb,var(--t-esp) 10%,var(--card));border:1px solid color-mix(in srgb,var(--t-esp) 30%,var(--line))}
+.trc .es{font:600 24px/1.35 Georgia,serif;white-space:pre-wrap}.trc .ru{font-size:18px;white-space:pre-wrap;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--t-esp) 30%,var(--line))}
+.trend{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:14px 0 4px}.trend .dot{width:56px;height:56px;font-size:26px}.trend b{font:600 21px Georgia,serif}
 .found{font-size:12px;color:var(--acc2);margin-top:4px}
 #zoom{position:fixed;inset:0;background:#000;z-index:30;display:none;overflow:auto}
 #zoom.show{display:block}#zoom img{width:100%;min-height:100%;object-fit:contain}
@@ -422,6 +434,8 @@ const firstLine=i=>(i.title||String((isRec(i.type)?i.ingr:i.text)||'').split('\n
 function homeHTML(){
   const cnt=t=>items.filter(i=>i.type===t).length,D=dayPick();let h='';
   if(!items.length)h+=em('pig','Копилка пока пуста','Положите в неё первую запись — цитату, рецепт или заметку. Ниже полки, по которым всё разложится.','Добавить запись','add','var(--acc)');
+  else h+=decorHTML();
+  if(!items.length);
   else if(D){const d=D.i;h+=`<div class="day" data-id="${d.id}"><div class="lab">${ic('sun')}Запись дня${D.many?`<button class="again" id="dayNext" title="Показать другую">${ic('refresh')}</button>`:''}</div>
     <div class="txt clamp c7">${esc(d.text)}</div>${d.tr?`<div class="dtr clamp c2">${esc(d.tr)}</div>`:''}${noUrl(d.source)?`<div class="who">— ${esc(noUrl(d.source))}</div>`:''}</div>`}
   else h+=`<div class="day hint"><div class="lab">${ic('sun')}Запись дня</div><div class="txt">Здесь каждый день будет появляться одна из ваших цитат, тостов или фраз. Добавьте первую — и она покажется тут.</div></div>`;
@@ -430,6 +444,7 @@ function homeHTML(){
     h+=`<button class="bdban${n.days?'':' now'}" data-id="${b.id}" style="--c:var(--t-bday)"><span class="dot">${ic(n.days?'bday':'gift')}</span>
      <span class="grow"><b>${esc(b.title||'День рождения')}</b><small>${b.bd.d} ${MONG[b.bd.m-1]}${n.age>0?` · ${n.days?'исполнится':'исполняется'} ${n.age}`:''}</small></span>
      <span class="when">${n.days===0?'сегодня':n.days===1?'завтра':`через ${n.days} ${plur(n.days,'день','дня','дней')}`}</span></button>`});
+  if(items.some(i=>i.sr)&&espDue().length)h+=trainRow();
   const pins=items.filter(i=>i.pin).sort((a,b)=>(b.updated||b.created)-(a.updated||a.created));
   if(pins.length)h+=`<div class="sec">${ic('pin')}Закреплено</div>`+pins.slice(0,4).map(i=>{const L=isList(i)?listItems(i):null;
     return `<button class="pinrow" data-id="${i.id}" style="--c:${TYPES[i.type].c}"><span class="dot">${ic(i.type)}</span><span class="grow"><b>${esc(firstLine(i))}</b><small>${L?`отмечено ${L.filter(t=>isDone(i,t)).length} из ${L.length}`:TYPES[i.type].n}</small></span></button>`}).join('')
@@ -456,7 +471,7 @@ function emptyHTML(){
   if(fFav)return em('star','В избранном пока пусто','Нажмите на звёздочку у записи — и она появится здесь.','Показать все записи','nofav','var(--fav)');
   if(T)return em(fType,EMPTY[fType][0],EMPTY[fType][1],'Добавить '+T.a,'add',T.c);
   return em('pig','Копилка пока пуста','Положите в неё первую запись — цитату, рецепт или заметку.','Добавить запись','add','var(--acc)')}
-const ACT={add:()=>edit(null),clear:()=>{q='';$('#q').value='';fTag=null;render()},nofav:()=>{fFav=false;render()}};
+const ACT={train:()=>train(),add:()=>edit(null),clear:()=>{q='';$('#q').value='';fTag=null;render()},nofav:()=>{fFav=false;render()}};
 
 /* ---- карточки: у каждого раздела свой вид ---- */
 function snip(t,q){const k=norm(t).indexOf(norm(q));return t.slice(Math.max(0,k-30),k+q.length+30).replace(/\s+/g,' ')}
@@ -487,9 +502,9 @@ function cardHTML(i){
 function render(){
   renderHead();
   const main=$('#list');
-  if(screen==='home'){$('#tagbar').innerHTML='';main.innerHTML=homeHTML()}
+  if(screen==='home'){$('#tagbar').innerHTML='';main.innerHTML=homeHTML();drawDecor()}
   else{renderTags();const f=filtered();
-    main.innerHTML=f.length?`<div class="count"><span>${plurRec(f.length)}</span><button class="sortb" id="sortBtn" title="Изменить порядок">${sortLabel()}${ic('sort')}</button></div>`+f.map(cardHTML).join(''):emptyHTML()}
+    main.innerHTML=(fType==='esp'&&f.length&&!q.trim()&&!fTag&&!fFav?trainRow():'')+(f.length?`<div class="count"><span>${plurRec(f.length)}</span><button class="sortb" id="sortBtn" title="Изменить порядок">${sortLabel()}${ic('sort')}</button></div>`+f.map(cardHTML).join(''):emptyHTML())}
   main.classList.toggle('enter',enter);enter=false;
   hydrate(main);
 }
@@ -634,7 +649,7 @@ function view(id){
 
 /* ---- открытка: запись превращается в картинку для Telegram или WhatsApp ---- */
 // [ключ, название, фон сверху, фон снизу, цвет текста, цвет украшений]
-const CARDS=[['sage','Шалфей','#40604d','#22382b','#fbf8ef','#e6c877'],['paper','Бумага','#fcf7ea','#eee1c6','#2b2923','#b0621c'],['night','Ночь','#2c3659','#131829','#f5f1e4','#e8c56d'],['peony','Пион','#fce6ec','#f0b4c6','#4a1f30','#b03a6a'],['sea','Море','#e0f2f3','#98cad2','#12363d','#1b7486'],['winter','Зима','#204a73','#3f739f','#ffffff','#d5eafa'],['spring','Весна','#fefbec','#d3eabd','#24401f','#a8325f'],['autumn','Осень','#fff5df','#f8d49c','#4a2713','#983a12'],['stars','Звёздное небо','#0e1545','#4a3685','#fbf8ff','#ffdf8a'],['party','День рождения','#fff6e6','#ffd3c4','#4a2238','#b02a52'],['mar8','8 Марта','#fef5fb','#e7d6f3','#3d2252','#86379c']];
+const CARDS=[['sage','Шалфей','#40604d','#22382b','#fbf8ef','#e6c877'],['paper','Бумага','#fcf7ea','#eee1c6','#2b2923','#b0621c'],['night','Ночь','#2c3659','#131829','#f5f1e4','#e8c56d'],['peony','Пион','#fce6ec','#f0b4c6','#4a1f30','#b03a6a'],['sea','Море','#e0f2f3','#98cad2','#12363d','#1b7486'],['ny','Новый год','#14523f','#072a22','#fffaf0','#f3cf7a'],['winter','Зима','#204a73','#3f739f','#ffffff','#d5eafa'],['spring','Весна','#fefbec','#d3eabd','#24401f','#a8325f'],['autumn','Осень','#fff5df','#f8d49c','#4a2713','#983a12'],['stars','Звёздное небо','#0e1545','#4a3685','#fbf8ff','#ffdf8a'],['party','День рождения','#fff6e6','#ffd3c4','#4a2238','#b02a52'],['mar8','8 Марта','#fef5fb','#e7d6f3','#3d2252','#86379c']];
 const canCard=i=>i.type==='bday'||(['aph','ext','toast','esp','mus'].includes(i.type)&&!!String(i.text||'').trim());
 function cardParts(i){
   const name=String(i.title||'').trim(),text=String(i.text||'').trim();
@@ -660,9 +675,9 @@ function fitText(x,text,maxW,maxH,font,sizes){let r;
 const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src});
 function rrect(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,r);x.arcTo(X+W,Y+H,X,Y+H,r);x.arcTo(X,Y+H,X,Y,r);x.arcTo(X,Y,X+W,Y,r);x.closePath()}
 // рисованные открытки: [верх, низ] — где кончается рисунок и можно писать текст
-const SCENES={winter:[150,1030],spring:[250,1030],party:[240,1000],mar8:[300,1056],stars:[260,1040],autumn:[260,1050]};
+const SCENES={ny:[235,1012],winter:[150,1030],spring:[250,1030],party:[240,1000],mar8:[300,1056],stars:[260,1040],autumn:[260,1050]};
 function drawScene(x,W,H,kind){
-  let s={winter:777,spring:4242,party:909,mar8:308,stars:1961,autumn:1009}[kind];const rnd=()=>(s=s*16807%2147483647)/2147483647,TAU=Math.PI*2;
+  let s={winter:777,spring:4242,party:909,mar8:308,stars:1961,autumn:1009,ny:2027,summer:606}[kind];const rnd=()=>(s=s*16807%2147483647)/2147483647,TAU=Math.PI*2;
   const dot=(X,Y,r,c,a=1)=>{x.globalAlpha=a;x.fillStyle=c;x.beginPath();x.arc(X,Y,r,0,TAU);x.fill();x.globalAlpha=1};
   const oval=(X,Y,rx,ry,rot,c,a=1)=>{x.globalAlpha=a;x.fillStyle=c;x.beginPath();x.ellipse(X,Y,rx,ry,rot,0,TAU);x.fill();x.globalAlpha=1};
   x.save();rrect(x,44,44,W-88,H-88,36);x.clip();x.lineCap='round';x.lineJoin='round';
@@ -770,7 +785,7 @@ function drawScene(x,W,H,kind){
     {const X=600,Y=1246,g=x.createRadialGradient(X,Y-34,4,X,Y-34,120);g.addColorStop(0,'rgba(255,205,110,.5)');g.addColorStop(1,'rgba(255,205,110,0)');x.fillStyle=g;x.fillRect(X-120,Y-154,240,240);
       x.fillStyle='#0e0d2b';x.fillRect(X-46,Y-62,92,66);x.fillRect(X+18,Y-112,15,40);x.beginPath();x.moveTo(X-62,Y-58);x.lineTo(X,Y-112);x.lineTo(X+62,Y-58);x.closePath();x.fill();
       x.fillStyle='#ffd77a';x.fillRect(X-28,Y-44,24,26);x.fillRect(X+10,Y-44,20,46);x.fillStyle='#0e0d2b';x.fillRect(X-17.5,Y-44,3,26);x.fillRect(X-28,Y-32.5,24,3)}
-  }else{
+  }else if(kind==='autumn'){
     // осень: кленовые ветки, рябина, листопад, тыквы и грибы
     const LC=['#d9541e','#f0982a','#c23a22','#e9b83a','#b5651d'],MP=[[0,-1],[.17,-.66],[.34,-.75],[.27,-.28],[.52,-.54],[.58,-.4],[.9,-.46],[.8,-.2],[.98,-.08],[.5,.28],[.56,.44],[.05,.36]];
     const maple=(X,Y,r,rot,c,a=1)=>{x.save();x.translate(X,Y);x.rotate(rot);x.scale(r,r);x.globalAlpha=a;x.fillStyle=c;x.beginPath();MP.forEach(p=>x.lineTo(...p));[...MP].reverse().forEach(p=>x.lineTo(-p[0],p[1]));x.closePath();x.fill();
@@ -794,8 +809,112 @@ function drawScene(x,W,H,kind){
       x.fillStyle=c;x.beginPath();x.moveTo(X-h*.5,Y-h*.52);x.bezierCurveTo(X-h*.46,Y-h*1.12,X+h*.46,Y-h*1.12,X+h*.5,Y-h*.52);x.quadraticCurveTo(X,Y-h*.4,X-h*.5,Y-h*.52);x.fill();oval(X-h*.2,Y-h*.8,h*.09,h*.05,-.5,'#fff',.45)};
     shroom(W-268,1288,92,'#9a4a22');shroom(W-330,1292,62,'#b25a28');shroom(394,1292,58,'#9a4a22');
     for(let k=0;k<26;k++){const X=60+k*38.5+rnd()*16,Y=1284+rnd()*16;k%4===3?simple(X,Y,20,rnd()*TAU,LC[k%5]):maple(X,Y,19+rnd()*9,rnd()*TAU,LC[(k*3)%5])}
+  }else if(kind==='ny'){
+    // Новый год: еловая гирлянда с шарами, ёлка, снеговик, подарки
+    const G=['#2f8a5e','#46a673','#1f6f4b'],bez=(t,a,b,c)=>(1-t)*(1-t)*a+2*(1-t)*t*b+t*t*c;
+    const ball=(X,Y,l,r,c)=>{x.strokeStyle='#f3cf7a';x.lineWidth=2.5;x.beginPath();x.moveTo(X,Y);x.lineTo(X,Y+l);x.stroke();x.fillStyle='#f3cf7a';x.fillRect(X-6,Y+l-4,12,9);dot(X,Y+l+r+3,r,c);oval(X-r*.35,Y+l+r*.7,r*.16,r*.3,.5,'#fff',.65)};
+    for(const [x0,x1] of [[30,W/2],[W/2,W-30]]){const xm=(x0+x1)/2;
+      for(let k=0;k<230;k++){const t=k/229,X=bez(t,x0,xm,x1),Y=bez(t,72,196,72),q=rnd()*TAU,l=16+rnd()*18;x.strokeStyle=G[k%3];x.lineWidth=4;x.beginPath();x.moveTo(X,Y);x.lineTo(X+Math.cos(q)*l,Y+Math.sin(q)*l);x.stroke()}
+      [[.14,20,19,'#d8342f'],[.34,30,24,'#f0b93c'],[.56,38,27,'#d8342f'],[.76,22,20,'#eef3f4'],[.9,14,16,'#f0b93c']].forEach(b=>ball(bez(b[0],x0,xm,x1),bez(b[0],72,196,72),...b.slice(1)));
+      for(let k=1;k<9;k++)dot(bez(k/9,x0,xm,x1),bez(k/9,72,196,72)+(k%2?7:-8),5,'#ffe9a6')}
+    {const X=W/2,Y=84;for(const m of [-1,1]){x.fillStyle='#b8221f';x.beginPath();x.moveTo(X,Y);x.lineTo(X+m*44,Y+86);x.lineTo(X+m*26,Y+76);x.lineTo(X+m*12,Y+92);x.closePath();x.fill();x.fillStyle='#d8342f';x.beginPath();x.moveTo(X,Y);x.bezierCurveTo(X+m*30,Y-46,X+m*82,Y-34,X+m*66,Y+6);x.bezierCurveTo(X+m*56,Y+36,X+m*22,Y+22,X,Y);x.fill()}dot(X,Y,13,'#b8221f')}
+    // золотые снежинки по краям
+    const flake=(X,Y,r,a)=>{x.save();x.translate(X,Y);x.rotate(rnd());x.strokeStyle='#f3dfa6';x.globalAlpha=a;x.lineWidth=2.4;for(let k=0;k<6;k++){x.rotate(TAU/6);x.beginPath();x.moveTo(0,0);x.lineTo(0,-r);x.moveTo(-r*.25,-r*.8);x.lineTo(0,-r*.55);x.lineTo(r*.25,-r*.8);x.stroke()}x.restore()};
+    [[94,330,27],[W-92,380,24],[90,540,20],[W-96,600,28],[96,760,26],[W-90,820,21],[92,960,20]].forEach(f=>flake(...f,.75));
+    for(let k=0;k<64;k++){const X=k%2?58+rnd()*66:W-124+rnd()*66;dot(X,260+rnd()*800,1.5+rnd()*3,k%3?'#fff':'#f3cf7a',.4+rnd()*.5)}
+    const tree=(X,Y,h,c,d)=>{x.fillStyle='#6b4630';x.fillRect(X-h*.045,Y-h*.1,h*.09,h*.12);for(let k=2;k>=0;k--){const t=Y-h+k*h*.24,b=t+h*.42,w=h*(.2+k*.085);x.fillStyle=k%2?d:c;x.beginPath();x.moveTo(X,t);x.quadraticCurveTo(X+w*.45,b-h*.1,X+w,b);x.quadraticCurveTo(X,b+h*.06,X-w,b);x.quadraticCurveTo(X-w*.45,b-h*.1,X,t);x.fill()}};
+    x.fillStyle='#b9d6dc';x.beginPath();x.moveTo(0,H);x.lineTo(0,1196);x.quadraticCurveTo(W*.28,1140,W*.56,1192);x.quadraticCurveTo(W*.8,1226,W,1168);x.lineTo(W,H);x.fill();
+    tree(100,1218,128,'#3c8f76','#327a66');tree(W-92,1204,140,'#3c8f76','#327a66');tree(W-172,1216,96,'#469a80','#3c8f76');
+    x.fillStyle='#eef7f8';x.beginPath();x.moveTo(0,H);x.lineTo(0,1240);x.quadraticCurveTo(W/2,1206,W,1244);x.lineTo(W,H);x.fill();
+    {const X=W/2,Y=1258,h=212;tree(X,Y,h,'#2f8a5e','#277851');
+      [[-14,-150,8,'#f0b93c'],[16,-128,8,'#d8342f'],[-32,-104,9,'#d8342f'],[6,-96,8,'#eef3f4'],[36,-86,9,'#f0b93c'],[-50,-46,10,'#f0b93c'],[-16,-52,9,'#4fa8d8'],[22,-44,10,'#d8342f'],[56,-42,9,'#eef3f4']].forEach(b=>dot(X+b[0],Y+b[1],b[2],b[3]));
+      x.fillStyle='#ffd34d';x.beginPath();for(let k=0;k<10;k++){const r=k%2?10:24,t=k*TAU/10;x.lineTo(X+Math.sin(t)*r,Y-h-Math.cos(t)*r)}x.closePath();x.fill()}
+    // снеговик
+    {const X=286,Y=1262;for(const [y,r] of [[-40,46],[-108,34],[-160,25]]){dot(X,Y+y,r+3,'#9fc0cc');dot(X,Y+y,r,'#fff')}
+      x.strokeStyle='#6b4630';x.lineWidth=6;for(const m of [-1,1]){x.beginPath();x.moveTo(X+m*30,Y-114);x.lineTo(X+m*72,Y-142);x.moveTo(X+m*60,Y-134);x.lineTo(X+m*66,Y-154);x.stroke()}
+      x.fillStyle='#d8342f';rrect(x,X-28,Y-144,56,14,7);x.fill();rrect(x,X+8,Y-138,14,44,5);x.fill();
+      dot(X-9,Y-166,3.6,'#2b2b33');dot(X+9,Y-166,3.6,'#2b2b33');x.fillStyle='#f08a2c';x.beginPath();x.moveTo(X,Y-161);x.lineTo(X+27,Y-154);x.lineTo(X,Y-153);x.fill();
+      dot(X,Y-114,4,'#2b2b33');dot(X,Y-98,4,'#2b2b33');x.fillStyle='#33415c';x.fillRect(X-30,Y-187,60,8);x.fillRect(X-19,Y-219,38,34);x.fillStyle='#d8342f';x.fillRect(X-19,Y-196,38,9)}
+    const gift=(X,Y,w,h,c,r)=>{x.fillStyle=c;x.fillRect(X-w/2,Y-h,w,h);x.fillStyle=r;x.fillRect(X-8,Y-h,16,h);x.fillRect(X-w/2,Y-h*.6,w,12);x.strokeStyle=r;x.lineWidth=8;for(const m of [-1,1]){x.beginPath();x.ellipse(X+m*18,Y-h-11,18,9,m*-.45,0,TAU);x.stroke()}};
+    gift(712,1262,92,82,'#d8342f','#fbe3a4');gift(806,1266,78,58,'#3f7fb5','#fff');gift(424,1266,62,48,'#f0b93c','#b8221f');
+    for(let k=0;k<30;k++)dot(60+rnd()*(W-120),1262+rnd()*36,2+rnd()*3,'#c4dfe6');
+  }else if(kind==='summer'){
+    // лето — только для рисунка на главном экране: луг и бабочки
+    x.fillStyle='#b9d98a';x.beginPath();x.moveTo(0,H);x.lineTo(0,1200);x.quadraticCurveTo(W*.3,1150,W*.6,1196);x.quadraticCurveTo(W*.8,1222,W,1172);x.lineTo(W,H);x.fill();
+    const st=(X,Y,h,l)=>{stem(X,Y,h,l,'#5f9a45');blade(X,Y,h*.5,l>0?-26:26)};
+    const daisy=(X,Y,h,l,r)=>{st(X,Y,h,l);for(let k=0;k<11;k++){const t=k*TAU/11;oval(X+l+Math.cos(t)*r*.68,Y-h+Math.sin(t)*r*.68,r*.42,r*.17,t,k%2?'#fff':'#eef0f6')}dot(X+l,Y-h,r*.32,'#f6bd2f')};
+    const poppy=(X,Y,h,l,r)=>{st(X,Y,h,l);for(const [a,b,c] of [[-.45,.1,'#c9301f'],[.45,.1,'#c9301f'],[0,-.3,'#e2452e'],[0,.32,'#ee5a3c']])oval(X+l+a*r,Y-h+b*r,r*.72,r*.6,0,c);dot(X+l,Y-h,r*.22,'#33252b')};
+    const corn=(X,Y,h,l,r)=>{st(X,Y,h,l);x.strokeStyle='#4a6fd0';x.lineWidth=r*.24;for(let k=0;k<12;k++){const t=k*TAU/12;x.beginPath();x.moveTo(X+l,Y-h);x.lineTo(X+l+Math.cos(t)*r,Y-h+Math.sin(t)*r);x.stroke()}dot(X+l,Y-h,r*.3,'#7a55b8')};
+    const sunf=(X,Y,h,r)=>{stem(X,Y,h,0,'#4f8a3a');oval(X-26,Y-h*.45,27,11,.5,'#5f9a45');oval(X+26,Y-h*.55,27,11,-.5,'#5f9a45');for(let k=0;k<16;k++){const t=k*TAU/16;oval(X+Math.cos(t)*r*.8,Y-h+Math.sin(t)*r*.8,r*.4,r*.17,t,k%2?'#f7b52c':'#fbc94a')}dot(X,Y-h,r*.55,'#6b4326')};
+    sunf(112,1290,196,48);sunf(W-116,1290,214,52);sunf(W-214,1290,150,40);
+    const F=[daisy,poppy,corn];for(let k=0;k<15;k++)F[k%3](196+k*45+rnd()*14,1290,70+rnd()*84,(rnd()-.5)*22,k%3===1?27:25);
+    const fly=(X,Y,r,c,d,q)=>{x.save();x.translate(X,Y);x.rotate(q);for(const m of [-1,1]){oval(m*r*.6,-r*.35,r*.62,r*.45,m*-.6,c);oval(m*r*.45,r*.35,r*.42,r*.34,m*.6,d)}oval(0,0,r*.1,r*.55,0,'#4a3428');x.restore()};
+    fly(330,1092,30,'#f29a3f','#f7c062',.4);fly(640,1078,25,'#6f9be0','#a5c3f0',-.4);
+    x.fillStyle='#8fbf62';x.beginPath();x.moveTo(0,H);for(let X=0;X<=W;X+=18)x.lineTo(X+9,1256+rnd()*14),x.lineTo(X+18,1280);x.lineTo(W,H);x.fill();
   }
   x.restore();x.globalAlpha=1;x.lineCap='butt';x.lineJoin='miter'}
+/* ---- сезонный рисунок на главном экране: низ рисованной открытки стоит на «Записи дня» ---- */
+const DK='kopilka_decor',DTOP={winter:1010,ny:1010,spring:1046,mar8:1062,summer:1040,autumn:1050,party:940},DFALL={winter:'snow',ny:'snow',spring:'petal',mar8:'petal',autumn:'leaf',party:'conf'};
+function season(d=new Date()){
+  if(items.some(i=>i.type==='bday'&&bdStr(i)&&bdNext(i).days===0))return 'party';
+  const m=d.getMonth()+1,n=d.getDate();
+  if(m===12&&n>=15||m===1&&n<=14)return 'ny';
+  if(m===3&&n<=8)return 'mar8';
+  return m<3||m===12?'winter':m<6?'spring':m<9?'summer':'autumn'}
+function decorHTML(){
+  if(!items.length||lsStr(DK)==='0')return '';
+  const k=season(),f=DFALL[k];let s='';
+  if(f)for(let j=0;j<11;j++)s+=`<i class="${f}" style="left:${4+j*8.6}%;animation-delay:${(j*1.7%5).toFixed(1)}s;animation-duration:${(5+j*1.3%3).toFixed(1)}s"></i>`;
+  return `<div class="decor" aria-hidden="true"><canvas width="992" height="${1284-DTOP[k]}" data-k="${k}"></canvas>${s}</div>`}
+const decorCache={};
+function drawDecor(){
+  const cv=document.querySelector('.decor canvas');if(!cv)return;
+  try{const k=cv.dataset.k,T=DTOP[k];
+    if(!decorCache[k]){const a=document.createElement('canvas');a.width=1080;a.height=1350;const x=a.getContext('2d');drawScene(x,1080,1350,k);
+      const b=document.createElement('canvas');b.width=992;b.height=cv.height;const y=b.getContext('2d');
+      y.drawImage(a,44,T,992,b.height,0,0,992,b.height);
+      if(k==='party'){y.clearRect(0,0,992,1108-T);y.drawImage(a,360,1000,360,1284-1000,316,1000-T,360,1284-1000);y.drawImage(a,44,56,992,170,0,0,992,170)}
+      decorCache[k]=b}
+    cv.getContext('2d').drawImage(decorCache[k],0,0)}catch(e){cv.parentNode.remove()}}
+
+/* ---- карточки для испанского: чем лучше помните фразу, тем реже она попадается ---- */
+const SRD=[1,3,7,14,30,60];
+const dayNum=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+const espAll=()=>items.filter(i=>i.type==='esp'&&(i.text||'').trim()&&(i.tr||'').trim());
+const espDue=()=>{const t=dayNum();return espAll().filter(i=>!i.sr||i.sr.d<=t)};
+const plurPh=n=>`${n} ${plur(n,'фраза','фразы','фраз')}`;
+function trainRow(){const n=espDue().length;
+  return `<button class="pinrow" data-act="train" style="--c:var(--t-esp)"><span class="dot">${ic('card')}</span><span class="grow"><b>Карточки: учить фразы</b><small>${n?'На сегодня: '+plurPh(n):'На сегодня всё повторено'}</small></span></button>`}
+const canSpeak=()=>'speechSynthesis' in window;
+function speak(t){
+  const S=speechSynthesis,V=S.getVoices(),v=V.find(a=>/^es[-_]ES/i.test(a.lang))||V.find(a=>/^es/i.test(a.lang)),u=new SpeechSynthesisUtterance(t);
+  if(V.length&&!v){toast('В телефоне нет испанского голоса');return}
+  u.lang='es-ES';u.rate=.9;if(v)u.voice=v;S.cancel();S.speak(u)}
+function train(any){
+  const all=espAll();
+  if(!all.length){openSheet(`<h2>Карточки</h2><div class="text">Для карточек нужны фразы с переводом. Добавьте запись в раздел «Испанский» и заполните поле «Перевод».</div><div class="btns"><button class="btn" id="trOk">Понятно</button></div>`);editCancel=null;$('#trOk').onclick=()=>closeSheet();return}
+  // сначала те, что пора повторить дольше всего; новые — после них
+  const queue=(any?all.map(i=>[Math.random(),i]):espDue().map(i=>[i.sr?i.sr.d+Math.random():1e9+Math.random(),i])).sort((a,b)=>a[0]-b[0]).slice(0,20).map(p=>p[1].id);
+  let ok=0;const hard=new Set(),total=queue.length;
+  const end=()=>{openSheet(`<h2>Карточки</h2><div class="trend"><span class="dot" style="--c:var(--t-esp)">${ic('check')}</span><b>${total?'Готово!':'На сегодня всё'}</b>
+     <div class="src">${total?`Повторили: ${plurPh(ok)}${hard.size?`. Трудных: ${hard.size} — они вернутся завтра`:''}.`:'Все фразы повторены. Следующие появятся, когда подойдёт срок.'}</div></div>
+     <div class="btns"><button class="btn ghost" id="trMore">${ic('refresh')}${!any&&espDue().length?'Ещё фразы':'Повторить любые'}</button><button class="btn" id="trOk">Закрыть</button></div>`);
+    editCancel=null;$('#trOk').onclick=()=>closeSheet();$('#trMore').onclick=()=>train(!espDue().length)};
+  const step=()=>{
+    const i=items.find(a=>a.id===queue[0]);if(!i){if(queue.length){queue.shift();step()}else end();return}
+    openSheet(`<h2>Карточки</h2><div class="trbar"><i style="width:${ok/total*100}%"></i></div><div class="src">Выучено сейчас: ${ok} из ${total}</div>
+     <div class="trc" id="trCard"><div class="es" lang="es">${esc(i.text)}</div><div class="ru" id="trRu" hidden>${esc(i.tr)}</div><div class="src" id="trHint">Вспомните перевод и нажмите на карточку</div></div>
+     ${canSpeak()?`<div class="btns"><button class="btn ghost" id="trSay">${ic('play')}Послушать</button></div>`:''}
+     <div class="btns" style="margin-top:8px"><button class="btn" id="trShow">Показать перевод</button><button class="btn warm" id="trNo" hidden>${ic('refresh')}Повторить</button><button class="btn" id="trYes" hidden>${ic('check')}Помню</button></div>`);
+    editCancel=null;
+    const show=()=>{$('#trRu').hidden=false;$('#trHint').hidden=true;$('#trShow').hidden=true;$('#trNo').hidden=$('#trYes').hidden=false};
+    $('#trCard').onclick=$('#trShow').onclick=show;
+    if($('#trSay'))$('#trSay').onclick=()=>speak(i.text);
+    const put=sr=>{i.sr=sr;save();render();step()};
+    $('#trNo').onclick=()=>{queue.shift();queue.splice(Math.min(3,queue.length),0,i.id);hard.add(i.id);put({b:0,d:dayNum()})};
+    $('#trYes').onclick=()=>{queue.shift();ok++;const t=dayNum(),s=i.sr;
+      if(s&&s.d>t)put(s);else{const b=Math.min((s?s.b:0)+1,SRD.length);put({b,d:t+SRD[b-1]})}};
+  };step()}
 async function drawCard(cv,i,sk){
   const W=1080,H=1350,P=cardParts(i),SER='Georgia,"Noto Serif","Times New Roman",serif';
   const st=CARDS.find(c=>c[0]===sk)||CARDS[0];let ink=st[4],acc=st[5],im=null;
@@ -865,6 +984,7 @@ function menu(){
    <a href="#" id="mExp">${ic('save')}Резервная копия: сохранить или отправить</a>
    <a href="#" id="mImp">${ic('folder')}Загрузить из резервной копии</a>
    <a href="#" id="mTg">${ic('send')}Загрузить из Telegram</a>
+   <a href="#" id="mDec">${ic('sun')}<span>Сезонный рисунок: ${lsStr(DK)==='0'?'выключен':'включён'}</span></a>
    <a href="#" id="mInfo">${ic('info')}Где хранятся данные</a></div>
    <div class="sec">${ic('font')}Размер текста в записях</div>
    <div class="seg" id="zSeg">${ZOOMS.map(([z,n])=>`<button data-z="${z}" class="${getZoom()===z?'on':''}"><span style="font-size:${Math.round(17*z)}px">Аа</span><small>${n}</small></button>`).join('')}</div>
@@ -879,6 +999,7 @@ function menu(){
     const el=$('#phStat');if(el)el.textContent=t})();
   $('#mExp').onclick=e=>{e.preventDefault();backupSheet(false)};
   $('#mCol').onclick=e=>{e.preventDefault();collection()};
+  $('#mDec').onclick=e=>{e.preventDefault();const on=lsStr(DK)==='0';lsPut(DK,on?'1':'0');$('#mDec span').textContent='Сезонный рисунок: '+(on?'включён':'выключен');render()};
   $('#mCal').onclick=e=>{e.preventDefault();toCalendar(items.filter(x=>x.type==='bday'))};
   $('#zSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;const z=+b.dataset.z;
     try{localStorage.setItem(ZK,String(z))}catch(err){}applyZoom(z);
