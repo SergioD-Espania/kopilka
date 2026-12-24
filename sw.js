@@ -1,7 +1,7 @@
 // Копилка: работа без интернета и приём «Поделиться».
 const CACHE='kopilka-v2',SHARE='kopilka-share';
 const FILES=['./','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting()});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys()
   .then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!==SHARE).map(k=>caches.delete(k))))
   .then(()=>self.clients.claim()))});
@@ -20,9 +20,20 @@ self.addEventListener('fetch',e=>{
     return;
   }
   if(r.method!=='GET'||u.origin!==self.location.origin)return;
-  // сначала из памяти телефона (быстро и без интернета), в фоне — проверить обновление
+  // сама Копилка: сначала свежая с сайта; нет интернета или он медленный (дольше 3 секунд) — из памяти телефона
+  if(r.mode==='navigate'){
+    const net=caches.open(CACHE).then(c=>fetch('./',{cache:'no-cache'}).then(async res=>{
+      if(!res.ok||res.type!=='basic')throw Error('нет страницы');await c.put('./',res.clone());return res}));
+    e.waitUntil(net.catch(()=>{}));
+    e.respondWith((async()=>{
+      const hit=await (await caches.open(CACHE)).match('./');
+      if(!hit)return net;
+      return Promise.race([net.catch(()=>hit),new Promise(ok=>setTimeout(()=>ok(hit),3000))])})());
+    return;
+  }
+  // остальное — сначала из памяти телефона (быстро и без интернета), в фоне — проверить обновление
   e.respondWith(caches.open(CACHE).then(async c=>{
-    const key=r.mode==='navigate'?'./':r,hit=await c.match(key,{ignoreSearch:true});
+    const key=r,hit=await c.match(key,{ignoreSearch:true});
     const net=fetch(r).then(res=>{if(res.ok&&res.type==='basic')c.put(key,res.clone());return res}).catch(()=>hit);
     if(hit){e.waitUntil(net);return hit}
     return net;
